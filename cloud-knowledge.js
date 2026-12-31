@@ -221,7 +221,7 @@ function newsEventTokens(item){
  const meta=item.metadata||{},provided=Array.isArray(meta.event_keywords)?meta.event_keywords:[];
  if(provided.length)return new Set(provided.map(x=>String(x).toLowerCase()).filter(x=>x.length>=2));
  const title=String(item.title||"").toLowerCase();
- const words=title.match(/[a-z]{3,}|[\\u3400-\\u9fff]{2,}/g)||[];
+ const words=title.match(/[a-z]{3,}|[\u3400-\u9fff]{2,}/g)||[];
  const stop=new Set(["the","and","for","with","from","that","this","have","will","into","about","after","before","over","under","news","update","says","said","報導","表示","指出","最新","今天","昨日","新聞"]);
  const tokens=[];
  for(const word of words){
@@ -262,7 +262,7 @@ function renderNews(){
   if(!target){
    let best=0;
    for(const group of groups){
-    if(!newsTimeNear(item,group.primary))continue;
+    if(!newsTimeNear(item,group.items[0]))continue;
     const similarity=Math.max(...group.items.map(other=>newsEventSimilarity(item,other)));
     if(similarity>best){best=similarity;target=group;}
    }
