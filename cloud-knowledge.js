@@ -81,5 +81,14 @@ async function init(){
   },"正在處理資料來源…");
  };
 }
+window.MyAICloudKnowledge={
+ search:async(query)=>{
+  if(!client||!String(query||"").trim())return [];
+  const {data:{session}}=await client.auth.getSession();
+  if(!session?.access_token)return [];
+  const result=await api("search",{query:String(query).slice(0,300),limit:6});
+  return result.results||[];
+ }
+};
 document.addEventListener("DOMContentLoaded",init);
 })();
