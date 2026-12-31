@@ -27,12 +27,13 @@ function sources(items){
   host.append(el);
  }
 }
-function docs(items,hostId="cloudDocuments"){
+function docs(items,hostId="cloudDocuments",canShare=false){
  const host=$(hostId);host.replaceChildren();
  if(!items.length){host.innerHTML='<p class="hint">目前沒有資料。加入來源後便會開始收集。</p>';return;}
  for(const d of items){
   const el=document.createElement("article");el.className="cloud-document";
   el.innerHTML='<div class="cloud-doc-meta"><span class="cloud-pill">'+esc(d.metadata?.category||"待分類")+'</span>'+(d.metadata?.tags||[]).map(t=>'<span class="cloud-tag">'+esc(t)+'</span>').join("")+'</div><strong>'+esc(d.title||"未命名")+'</strong><p class="cloud-summary">'+esc(d.metadata?.summary||d.excerpt||"").slice(0,420)+'</p><a href="'+esc(d.url)+'" target="_blank" rel="noopener noreferrer">查看原始來源 ↗</a><small>'+esc(date(d.fetched_at))+'</small>';
+  if(canShare){const actions=document.createElement("div");actions.className="cloud-actions";const share=document.createElement("button");share.type="button";share.dataset.docVisibility="true";share.dataset.id=d.id;share.dataset.visibility=d.visibility||"private";share.textContent=d.visibility==="public"?"改回私人":"公開分享";actions.append(share);el.append(actions);}
   host.append(el);
  }
 }
@@ -68,12 +69,12 @@ const starterFeeds=[
 }
 async function refresh(){
  const [s,d]=await Promise.all([api("list_sources"),api("list_documents")]);
- sources(s.sources||[]);docs(d.documents||[]);
+ sources(s.sources||[]);docs(d.documents||[],"cloudDocuments",true);
  $("cloudCounts").textContent=(s.sources||[]).length+" 個來源 · "+(d.documents||[]).length+" 篇近期資料";
  status("雲端資料庫已連線");
 }
 function authState(user){
- visible($("cloudLogin"),!user);visible($("cloudWorkspace"),!!user);visible($("cloudLogout"),!!user);
+ visible($("cloudLoginForm"),!user);visible($("cloudWorkspace"),!!user);visible($("cloudLogout"),!!user);
  if(user){$("cloudUser").textContent=user.email||"已登入";refresh().catch(e=>status(e.message,true));}
  else status("尚未登入雲端知識庫");
 }
@@ -81,14 +82,14 @@ async function init(){
  if(!$("cloudKnowledge"))return;
  if(!cfg.supabaseUrl||!cfg.publishableKey||!window.supabase?.createClient){
   status("等待雲端資料庫設定");$("cloudSetupHint").textContent="網路資料庫程式已寫入 GitHub；完成 Supabase 專案設定後即可登入使用。";
-  visible($("cloudLogin"),false);return;
+  visible($("cloudLoginForm"),false);return;
  }
  client=window.supabase.createClient(cfg.supabaseUrl,cfg.publishableKey,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});
  client.auth.onAuthStateChange((_event,session)=>authState(session?.user||null));
  const {data:{session}}=await client.auth.getSession();authState(session?.user||null);
  $("cloudLoginForm").onsubmit=e=>{e.preventDefault();busyRun(async()=>{
-  const {error}=await client.auth.signInWithOtp({email:$("cloudEmail").value.trim(),options:{emailRedirectTo:location.origin+location.pathname}});
-  if(error)throw error;status("登入連結已寄出，請開啟電子郵件完成登入。");
+  const {error}=await client.auth.signInWithOtp({email:$("cloudEmail").value.trim(),options:{shouldCreateUser:true,emailRedirectTo:location.origin+location.pathname}});
+  if(error)throw error;status("登入／註冊連結已寄出，請開啟電子郵件完成驗證。");
  },"正在寄送登入連結…");};
  $("cloudLogout").onclick=()=>busyRun(async()=>{const {error}=await client.auth.signOut();if(error)throw error;authState(null);},"正在登出…");
  $("cloudSourceForm").onsubmit=e=>{e.preventDefault();busyRun(async()=>{
@@ -101,6 +102,23 @@ async function init(){
  $("cloudSearchForm").onsubmit=e=>{e.preventDefault();busyRun(async()=>{
   const d=await api("search",{query:$("cloudSearchQuery").value,limit:15});docs(d.results||[],"cloudSearchResults");status("搜尋完成，找到 "+(d.results||[]).length+" 筆資料。");
  },"正在搜尋資料庫…");};
+ $("publicKnowledgeSearch").onsubmit=e=>{e.preventDefault();busyRun(async()=>{
+  const query=$("publicKnowledgeQuery").value.trim();
+  const {data,error}=await client.rpc("search_public_knowledge_documents",{search_query:query,match_count:20});
+  if(error)throw error;
+  docs(data||[],"publicKnowledgeResults");
+  $("publicKnowledgeStatus").textContent="搜尋完成，共找到 "+(data||[]).length+" 筆公開文件。";
+ },"正在搜尋公開知識…");};
+ $("cloudDocuments").onclick=e=>{
+  const b=e.target.closest("button[data-doc-visibility]");if(!b)return;
+  busyRun(async()=>{
+   const next=b.dataset.visibility==="public"?"private":"public";
+   if(next==="public"&&!confirm("確定公開這份文件？公開後，任何訪客都可以搜尋並閱讀這份文件的摘要與內容。"))return;
+   const {error}=await client.from("knowledge_documents").update({visibility:next}).eq("id",b.dataset.id).select("id,visibility").single();
+   if(error)throw error;
+   status(next==="public"?"文件已公開分享。":"文件已改回私人。");await refresh();
+  },"正在更新分享權限…");
+ };
  $("cloudSources").onclick=e=>{
   const b=e.target.closest("button[data-act]");if(!b)return;
   busyRun(async()=>{
@@ -116,7 +134,6 @@ window.MyAICloudKnowledge={
  search:async(query)=>{
   if(!client||!String(query||"").trim())return [];
   const {data:{session}}=await client.auth.getSession();
-  if(!session?.access_token)return [];
   const raw=String(query).slice(0,300);
   const terms=new Set((raw.match(/[A-Za-z0-9_]{2,}/g)||[]).map(x=>x.toLowerCase()));
   for(const run of raw.match(/[\u3400-\u9fff]+/g)||[]){
@@ -125,6 +142,10 @@ window.MyAICloudKnowledge={
    else for(let i=0;i<chars.length-1;i++)terms.add(chars[i]+chars[i+1]);
   }
   const searchQuery=[...terms].slice(0,14).join(" OR ")||raw;
+  if(!session?.access_token){
+   const {data,error}=await client.rpc("search_public_knowledge_documents",{search_query:searchQuery,match_count:6});
+   if(error)throw error;return data||[];
+  }
   const result=await api("search",{query:searchQuery,limit:6});
   return result.results||[];
  }
