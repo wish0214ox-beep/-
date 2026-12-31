@@ -217,6 +217,30 @@ function newsCanonicalUrl(item){
   u.searchParams.sort();return u.origin+u.pathname+u.search;
  }catch{return String(item.url||item.id||"");}
 }
+function newsEventTokens(item){
+ const meta=item.metadata||{},provided=Array.isArray(meta.event_keywords)?meta.event_keywords:[];
+ if(provided.length)return new Set(provided.map(x=>String(x).toLowerCase()).filter(x=>x.length>=2));
+ const title=String(item.title||"").toLowerCase();
+ const words=title.match(/[a-z]{3,}|[\\u3400-\\u9fff]{2,}/g)||[];
+ const stop=new Set(["the","and","for","with","from","that","this","have","will","into","about","after","before","over","under","news","update","says","said","報導","表示","指出","最新","今天","昨日","新聞"]);
+ const tokens=[];
+ for(const word of words){
+  if(/^[a-z]/.test(word)){if(!stop.has(word))tokens.push(word);}
+  else for(let i=0;i<word.length-1;i++){const t=word.slice(i,i+2);if(!stop.has(t))tokens.push(t);}
+ }
+ return new Set(tokens);
+}
+function newsEventSimilarity(a,b){
+ const aa=newsEventTokens(a),bb=newsEventTokens(b);
+ if(aa.size<2||bb.size<2)return 0;
+ let common=0;for(const token of aa)if(bb.has(token))common++;
+ const overlap=common/Math.min(aa.size,bb.size),jaccard=common/(aa.size+bb.size-common);
+ return common>=2&&overlap>=0.72&&jaccard>=0.42?overlap:0;
+}
+function newsTimeNear(a,b){
+ const ta=new Date(a.published_at||a.fetched_at||0).getTime(),tb=new Date(b.published_at||b.fetched_at||0).getTime();
+ return Number.isFinite(ta)&&Number.isFinite(tb)&&Math.abs(ta-tb)<=48*60*60*1000;
+}
 function newsHost(item){
  try{return new URL(item.url).hostname.replace(/^www\./i,"").toLowerCase();}
  catch{try{return new URL(item.metadata?.source_url).hostname.replace(/^www\./i,"").toLowerCase();}catch{return "來源未標示";}}
@@ -231,15 +255,24 @@ function renderNews(){
  // 同一篇文章可能由多個 RSS feed 收進來；先依文章網址去重。
  const unique=new Map();
  for(const item of filtered){const key=newsCanonicalUrl(item);if(!unique.has(key))unique.set(key,item);}
- const groups=new Map();
+ const groups=[];
  for(const item of unique.values()){
-  const key=item.metadata?.event_key||newsCanonicalUrl(item);
-  if(!groups.has(key))groups.set(key,[]);
-  groups.get(key).push(item);
+  const key=item.metadata?.event_key||"";
+  let target=key?groups.find(group=>group.eventKey===key):null;
+  if(!target){
+   let best=0;
+   for(const group of groups){
+    if(!newsTimeNear(item,group.primary))continue;
+    const similarity=Math.max(...group.items.map(other=>newsEventSimilarity(item,other)));
+    if(similarity>best){best=similarity;target=group;}
+   }
+  }
+  if(target)target.items.push(item);
+  else groups.push({eventKey:key,items:[item]});
  }
- const events=[...groups.values()].map(group=>{
-  group.sort((a,b)=>new Date(b.published_at||b.fetched_at||0)-new Date(a.published_at||a.fetched_at||0));
-  return {items:group,primary:group[0],hosts:[...new Set(group.map(newsHost))]};
+ const events=groups.map(group=>{
+  group.items.sort((a,b)=>new Date(b.published_at||b.fetched_at||0)-new Date(a.published_at||a.fetched_at||0));
+  return {items:group.items,primary:group.items[0],hosts:[...new Set(group.items.map(newsHost))]};
  }).sort((a,b)=>new Date(b.primary.published_at||b.primary.fetched_at||0)-new Date(a.primary.published_at||a.primary.fetched_at||0));
  host.replaceChildren();
  if(!events.length){const p=document.createElement("p");p.className="hint";p.textContent=newsState.items.length?"沒有符合篩選條件的新聞。":"目前尚無已編輯新聞；新的 RSS 文章收集後會自動進入新聞中心。";host.append(p);return;}
@@ -271,7 +304,7 @@ async function loadNews(force=false){
  if(status)status.textContent="正在載入最新新聞…";if(button)button.disabled=true;
  try{
   if(!client)throw new Error("雲端資料庫尚未初始化，請稍後再試。");
-  const {data,error}=await client.from("knowledge_documents").select("id,title,excerpt,url,published_at,fetched_at,metadata").eq("visibility","public").filter("metadata->>is_news","eq","true").order("published_at",{ascending:false,nullsFirst:false}).order("fetched_at",{ascending:false}).limit(80);
+  const {data,error}=await client.from("knowledge_documents").select("id,title,excerpt,url,published_at,fetched_at,metadata").eq("visibility","public").filter("metadata->>is_news","eq","true").order("published_at",{ascending:false,nullsFirst:false}).order("fetched_at",{ascending:false}).limit(150);
   if(error)throw error;
   newsState.items=data||[];newsState.loadedAt=Date.now();
   $("newsUpdatedAt").textContent="更新於 "+new Date(newsState.loadedAt).toLocaleTimeString("zh-TW");
