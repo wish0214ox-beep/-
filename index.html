@@ -148,7 +148,7 @@
       <div class="button-row"><button id="testMemoryApi" class="secondary" type="button">測試記憶 API</button><button id="syncMemories" class="secondary" type="button">同步本機記憶到雲端</button></div>
     </div>
     <div class="setting-section" id="searchSettings"><h3>網路搜尋 API</h3>
-      <p class="hint">微醺使用 <strong>Tavily Search</strong>。可先不填金鑰，直接使用官方免費免金鑰模式（有流量限制）；需要較穩定流量時，再到 <a href="https://app.tavily.com/" target="_blank" rel="noopener noreferrer">Tavily 控制台</a> 建立 API Key，貼到下方欄位。填入金鑰時會透過 Authorization Bearer 標頭驗證。</p>
+      <p class="hint">微醺雲端 AI 已整合 <strong>Tavily 免費免金鑰搜尋</strong>，透過 Supabase 後端執行；一般訪客不需要帳號或 API Key。免費搜尋有流量限制，達上限時會提示稍後再試，不會自動轉成付費服務。若你有自己的 Tavily API Key，也可選擇填入，供自訂模型設定使用。</p>
       <label>Tavily API Key（保存在此裝置）<input id="searchKey" type="password" autocomplete="off" placeholder="tvly-…（可留空使用免費模式）"></label>
       <div class="button-row"><button id="testSearchApi" class="secondary" type="button">測試網路搜尋</button></div>
     </div>
