@@ -46,8 +46,8 @@ Deno.serve(async(req:Request)=>{
   const ip=(req.headers.get("cf-connecting-ip")||req.headers.get("x-real-ip")||forwarded.at(-1)||"unknown").trim().slice(0,100);
   const subject=await digest("myai-public-ai:"+ip);
   try {
-    if(!await limit(subject+":minute", "api", 6, 60)) return json({error:"目前使用人數較多，請稍等一分鐘再試。"},429);
-    if(!await limit(subject+":window", "api", 40, 600)) return json({error:"此網路的免費 AI 使用額度已暫時用完，請稍後再試。"},429);
+    if(!await limit(subject+":minute", "api", 20, 60)) return json({error:"同一網路的請求較多，請稍等一分鐘再試。"},429);
+    if(!await limit(subject+":window", "api", 120, 600)) return json({error:"此網路的免費服務使用量已達暫時上限，請稍後再試。"},429);
   } catch { return json({error:"目前無法確認免費使用額度，為避免超額請稍後再試。"},503); }
   let rawBody="";
   try { rawBody=await req.text(); } catch { return json({error:"無法讀取請求內容。"},400); }
