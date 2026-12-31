@@ -80,7 +80,7 @@ function toast(message){
  const el=$("toast");el.textContent=message;el.hidden=false;clearTimeout(toastTimer);toastTimer=setTimeout(()=>el.hidden=true,3000);
 }
 function activeChat(){return db.chats.find(c=>c.id===db.activeId);}
-function cloudProfile(){const cfg=window.MYAI_CLOUD_CONFIG||{};return cfg.supabaseUrl?{id:"cloud-public",name:"微醺雲端免費 AI",modelId:"gemini-3.5-flash-lite",apiBase:cfg.supabaseUrl.replace(/\\/$/,"")+"/functions/v1/public-ai",cloud:true}:null;}
+function cloudProfile(){const cfg=window.MYAI_CLOUD_CONFIG||{};return cfg.supabaseUrl?{id:"cloud-public",name:"微醺雲端免費 AI",modelId:"gemini-3.5-flash-lite",apiBase:cfg.supabaseUrl.replace(/\/$/,"")+"/functions/v1/public-ai",cloud:true}:null;}
 function currentProfile(){if(db.settings.activeProfileId==="cloud-public")return cloudProfile();return db.profiles.find(p=>p.id===db.settings.activeProfileId)||db.profiles[0]||cloudProfile();}
 function profileKey(id){return "myai.apiKey."+id;}
 function getStoredSecret(key){
@@ -231,9 +231,9 @@ function renderDocuments(){
 }
 function renderModelSelect(){
  const active=$("activeModel"),old=active.value;active.replaceChildren();
- if(!db.profiles.length){const o=document.createElement("option");o.value="";o.textContent="尚未設定模型";active.append(o);return;}
+ const cloud=cloudProfile();if(cloud){const o=document.createElement("option");o.value=cloud.id;o.textContent=cloud.name;active.append(o);}
  db.profiles.forEach(p=>{const o=document.createElement("option");o.value=p.id;o.textContent=p.name+" · "+p.modelId;active.append(o);});
- active.value=db.settings.activeProfileId||old||db.profiles[0].id;
+ active.value=db.settings.activeProfileId||old||(cloud?cloud.id:(db.profiles[0]?.id||""));
 }
 function renderAll(){renderChat();renderMemories();renderDocuments();renderTasks();renderNotes();}
 function showView(name){
@@ -580,7 +580,7 @@ async function buildApiMessages(chat,query,fallbackImages,webData,profile,cloudM
 }
 async function callChat(profile,messages,stream,updateFn,tools){
  if(!profile||!profile.apiBase)throw new Error("尚未設定模型 API。");
- const url=normalizeBase(profile.apiBase)+"/chat/completions";
+ const url=profile.cloud?profile.apiBase:normalizeBase(profile.apiBase)+"/chat/completions";
  const payload={model:profile.modelId||"local-model",messages,temperature:0.7,stream:!!stream};
  if(Array.isArray(tools)&&tools.length){payload.tools=tools;payload.tool_choice="auto";}
  const response=await fetch(url,{method:"POST",headers:apiHeaders(profile),body:JSON.stringify(payload),signal:AbortSignal.timeout(180000)});
