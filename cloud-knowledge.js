@@ -290,9 +290,22 @@ function renderNews(){
   const link=document.createElement("a");link.href=item.url||"#";link.target="_blank";link.rel="noopener noreferrer";link.textContent="閱讀原始報導 ↗";
   card.append(top,title,summary,meta,verification,link);
   if(event.items.length>1){
-   const more=document.createElement("div");more.className="news-meta";more.textContent="同事件報導：";
-   for(const other of event.items.slice(1)){const a=document.createElement("a");a.href=other.url||"#";a.target="_blank";a.rel="noopener noreferrer";a.textContent=other.metadata?.source_name||newsHost(other);a.style.marginLeft="8px";more.append(a);}
-   card.append(more);
+   const more=document.createElement("details");more.className="news-event-details";
+   const summaryLine=document.createElement("summary");summaryLine.textContent="展開事件時間線與各媒體報導對照（"+event.items.length+" 篇）";
+   more.append(summaryLine);
+   const note=document.createElement("p");note.className="news-event-note";note.textContent="以下依來源發布時間排列，保留各媒體原始標題與摘要，方便比較報導角度；這不是事實查證，也不代表各來源內容已互相證實。";more.append(note);
+   const timeline=document.createElement("ol");timeline.className="news-timeline";
+   for(const report of [...event.items].sort((a,b)=>new Date(a.published_at||a.fetched_at||0)-new Date(b.published_at||b.fetched_at||0))){
+    const row=document.createElement("li");row.className="news-timeline-item";
+    const head=document.createElement("div");head.className="news-timeline-head";
+    const source=document.createElement("strong");source.textContent=report.metadata?.source_name||newsHost(report);
+    const when=document.createElement("time");when.textContent=newsDate(report.published_at||report.fetched_at);
+    head.append(source,when);
+    const a=document.createElement("a");a.href=report.url||"#";a.target="_blank";a.rel="noopener noreferrer";a.textContent=report.title||"未命名報導";
+    const excerpt=document.createElement("p");excerpt.textContent=String(report.metadata?.news_summary||report.excerpt||"來源未提供摘要。").slice(0,360);
+    row.append(head,a,excerpt);timeline.append(row);
+   }
+   more.append(timeline);card.append(more);
   }
   host.append(card);
  }
