@@ -135,7 +135,15 @@ async function syncSource(source:any,owner:string){
 async function action(name:string,p:any,owner:string|null){
  if(name==="sync_due"){
   const {data,error}=await db.from("knowledge_sources").select("*").eq("active",true).lte("next_fetch_at",new Date().toISOString()).order("next_fetch_at").limit(6);if(error)throw error;
-  const results=[];for(const s of data||[])results.push(await syncSource(s,s.owner_id));return {processed:results.length,results};
+  const results=[];for(const s of data||[])results.push(await syncSource(s,s.owner_id));
+  const {data:pending,error:pe}=await db.from("knowledge_documents").select("id,owner_id,title,excerpt,content,metadata").neq("metadata->>v","2").limit(50);if(pe)throw pe;
+  let reclassified=0;
+  for(const doc of pending||[]){
+   const analysis=analyzeKnowledge(String(doc.title||""),String(doc.excerpt||""),String(doc.content||""));
+   const {error:ue}=await db.from("knowledge_documents").update({metadata:{...(doc.metadata||{}),crawler:"myai-knowledge-hub",v:2,...analysis}}).eq("id",doc.id).eq("owner_id",doc.owner_id);
+   if(!ue)reclassified++;
+  }
+  return {processed:results.length,results,reclassified};
  }
  if(!owner)throw new Error("請先登入雲端知識庫。");
  if(name==="list_sources"){const {data,error}=await db.from("knowledge_sources").select("id,url,title,source_type,active,poll_interval_minutes,last_fetched_at,next_fetch_at,last_status,last_error,created_at").eq("owner_id",owner).order("created_at",{ascending:false});if(error)throw error;return {sources:data||[]};}
