@@ -80,7 +80,8 @@ function toast(message){
  const el=$("toast");el.textContent=message;el.hidden=false;clearTimeout(toastTimer);toastTimer=setTimeout(()=>el.hidden=true,3000);
 }
 function activeChat(){return db.chats.find(c=>c.id===db.activeId);}
-function currentProfile(){return db.profiles.find(p=>p.id===db.settings.activeProfileId)||db.profiles[0]||null;}
+function cloudProfile(){const cfg=window.MYAI_CLOUD_CONFIG||{};return cfg.supabaseUrl?{id:"cloud-public",name:"微醺雲端免費 AI",modelId:"gemini-3.5-flash-lite",apiBase:cfg.supabaseUrl.replace(/\\/$/,"")+"/functions/v1/public-ai",cloud:true}:null;}
+function currentProfile(){return db.profiles.find(p=>p.id===db.settings.activeProfileId)||db.profiles[0]||cloudProfile();}
 function profileKey(id){return "myai.apiKey."+id;}
 function getStoredSecret(key){
  try{
