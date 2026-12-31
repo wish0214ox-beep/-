@@ -227,7 +227,7 @@ function renderMemories(){
   const p=document.createElement("p");p.textContent=m.text||m;
   const meta=document.createElement("small");meta.textContent=(m.createdAt?formatDate(m.createdAt):"已保存")+(m.mem0SubmittedAt?" · 已送交雲端":" · 本機");
   const wrap=document.createElement("div");wrap.append(p,meta);
-  const edit=document.createElement("button");edit.textContent="編輯";edit.onclick=()=>{const val=prompt("編輯這則記憶",p.textContent);if(m.mem0SubmittedAt&&!confirm("這則記憶已送交 Mem0。編輯會新增一則雲端記憶，舊內容不會自動覆寫。仍要繼續嗎？"))return;if(val&&val.trim()){const updated={...(typeof m==="object"?m:{}),id:m.id||uid(),text:val.trim(),createdAt:Date.now()};delete updated.mem0SubmittedAt;delete updated.mem0UserId;delete updated.mem0EventId;db.memories[i]=updated;saveDB();renderMemories();renderContextChips();if(db.settings.memoryCloudEnabled&&memoryApiKey())pushMemoryRecordToCloud(updated).catch(e=>toast("已修改本機記憶；雲端同步失敗："+e.message));}};
+  const edit=document.createElement("button");edit.textContent="編輯";edit.onclick=()=>{const val=prompt("編輯這則記憶",p.textContent);if(m.mem0SubmittedAt&&!confirm("這則記憶已送交 Mem0。編輯會新增一則雲端記憶，舊內容不會自動覆寫。仍要繼續嗎？"))return;if(val&&val.trim()){const updated={...(typeof m==="object"?m:{}),id:m.id||uid(),text:val.trim(),createdAt:Date.now()};delete updated.mem0SubmittedAt;delete updated.mem0UserId;delete updated.mem0EventId;db.memories[i]=updated;saveDB();renderMemories();renderContextChips();if(db.settings.memoryCloudEnabled)cloudMemoryAdd(updated.text).then(x=>{updated.cloudMemoryId=x.memory?.id||"";saveDB();}).catch(e=>toast("已修改本機記憶；雲端同步失敗："+e.message));}};
   const del=document.createElement("button");del.textContent="刪除";del.onclick=()=>{if(m.mem0SubmittedAt&&!confirm("這則記憶已送交 Mem0。此操作只刪除本機副本，不會刪除雲端記憶。仍要繼續嗎？"))return;db.memories.splice(i,1);saveDB();renderMemories();renderContextChips();};
   card.append(wrap,edit,del);list.append(card);
  });
@@ -652,8 +652,7 @@ async function sendMessage(text){
    }
   }
   if(db.settings.memoryCloudEnabled){
-   if(memoryApiKey()){try{cloudMemories=await mem0Search(query);}catch(e){memoryWarning="（雲端記憶讀取失敗："+e.message+"）";}}
-   else memoryWarning="（雲端記憶已啟用，但尚未設定本分頁的 Mem0 API Key。）";
+   try{cloudMemories=await cloudMemorySearch(query);}catch(e){memoryWarning="（雲端記憶讀取失敗："+e.message+"）";}
   }
   if(window.MyAICloudKnowledge?.search){
    try{cloudDocuments=await window.MyAICloudKnowledge.search(query);}
@@ -706,8 +705,7 @@ function addMemory(text){
  const item={id:uid(),text:value.slice(0,1000),createdAt:Date.now()};
  db.memories.unshift(item);db.memories=db.memories.slice(0,200);saveDB();renderMemories();renderContextChips();toast("已保存到本機記憶");
  if(db.settings.memoryCloudEnabled){
-  if(memoryApiKey())pushMemoryRecordToCloud(item).then(()=>toast("記憶已同步到 Mem0 雲端")).catch(e=>toast("本機已保存；雲端同步失敗："+e.message));
-  else toast("本機已保存；請在設定填入 Mem0 API Key 後同步");
+  cloudMemoryAdd(item.text).then(r=>{item.cloudMemoryId=r.memory?.id||"";saveDB();toast("記憶已保存到帳號雲端");}).catch(e=>toast("本機已保存；雲端同步失敗："+e.message));
  }
 }
 function copyText(text){
