@@ -157,6 +157,10 @@ async function init(){
  const {data:{session},error:sessionError}=await client.auth.getSession();
  if(sessionError)status("讀取登入狀態失敗："+sessionError.message,true);
  else authState(session?.user||null);
+ $("googleLogin").onclick=()=>busyRun(async()=>{
+  const {error}=await client.auth.signInWithOAuth({provider:"google",options:{redirectTo:location.origin+location.pathname}});
+  if(error)throw error;
+ },"正在前往 Google 安全登入…");
  $("cloudLoginForm").onsubmit=e=>{e.preventDefault();busyRun(async()=>{
   const email=$("cloudEmail").value.trim().toLowerCase();
   if(!email)throw Error("請輸入電子郵件地址。");
