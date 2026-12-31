@@ -237,6 +237,42 @@ function newsEventSimilarity(a,b){
  const overlap=common/Math.min(aa.size,bb.size),jaccard=common/(aa.size+bb.size-common);
  return common>=2&&overlap>=0.72&&jaccard>=0.42?overlap:0;
 }
+function newsCompareTokens(item){
+ const text=String(item.title||"")+" "+String(item.metadata?.news_summary||item.excerpt||"");
+ const matches=text.toLowerCase().match(/[a-z]{3,}|[\\u3400-\\u9fff]{2,}/g)||[];
+ const stop=new Set(["the","and","for","with","from","that","this","have","will","into","about","after","before","over","under","news","update","says","said","報導","表示","指出","最新","今天","昨日","新聞","相關","進行"]);
+ const out=new Set();
+ for(const word of matches){
+  if(/^[a-z]/.test(word)){if(!stop.has(word))out.add(word);}
+  else for(let i=0;i<word.length-1;i++){const token=word.slice(i,i+2);if(!stop.has(token))out.add(token);}
+ }
+ return out;
+}
+function renderNewsEventAnalysis(event){
+ const wrap=document.createElement("section");wrap.className="news-event-analysis";
+ const heading=document.createElement("strong");heading.textContent="事件線索與報導差異";wrap.append(heading);
+ const caveat=document.createElement("p");caveat.textContent="以下由標題與摘要的文字線索自動比對，僅供快速閱讀，不代表事件事實、因果或立場已獲證實。";wrap.append(caveat);
+ const counts=new Map(),perReport=event.items.map(report=>({report,tokens:newsCompareTokens(report)}));
+ for(const entry of perReport)for(const token of entry.tokens)counts.set(token,(counts.get(token)||0)+1);
+ const shared=[...counts].filter(([,n])=>n>=2).sort((a,b)=>b[1]-a[1]).slice(0,8).map(([token])=>token);
+ const common=document.createElement("p");common.className="news-analysis-common";
+ common.textContent="多篇報導共同出現的文字線索："+(shared.length?shared.join("、"):"目前沒有足夠共同關鍵詞");wrap.append(common);
+ const differences=document.createElement("ul");differences.className="news-analysis-differences";
+ for(const entry of perReport){
+  const unique=[...entry.tokens].filter(token=>counts.get(token)===1).slice(0,5);
+  const li=document.createElement("li");
+  const source=document.createElement("b");source.textContent=entry.report.metadata?.source_name||newsHost(entry.report);
+  const detail=document.createElement("span");detail.textContent=" 標題／摘要較突出的詞："+(unique.length?unique.join("、"):"未見明顯獨有詞");
+  li.append(source,detail);differences.append(li);
+ }
+ wrap.append(differences);
+ const checklist=document.createElement("div");checklist.className="news-checklist";
+ const checkTitle=document.createElement("b");checkTitle.textContent="仍建議核對";checklist.append(checkTitle);
+ const list=document.createElement("ul");
+ ["是否有主管機關、當事方或原始文件的直接說明","涉及的人數、金額、日期與地點是否一致","是否有不隸屬同一新聞來源的獨立證據","後續更正、更新或相反證據是否出現"].forEach(label=>{const li=document.createElement("li");li.textContent=label;list.append(li);});
+ checklist.append(list);wrap.append(checklist);
+ return wrap;
+}
 function newsTimeNear(a,b){
  const ta=new Date(a.published_at||a.fetched_at||0).getTime(),tb=new Date(b.published_at||b.fetched_at||0).getTime();
  return Number.isFinite(ta)&&Number.isFinite(tb)&&Math.abs(ta-tb)<=48*60*60*1000;
@@ -305,7 +341,7 @@ function renderNews(){
     const excerpt=document.createElement("p");excerpt.textContent=String(report.metadata?.news_summary||report.excerpt||"來源未提供摘要。").slice(0,360);
     row.append(head,a,excerpt);timeline.append(row);
    }
-   more.append(timeline);card.append(more);
+   more.append(timeline,renderNewsEventAnalysis(event));card.append(more);
   }
   host.append(card);
  }
