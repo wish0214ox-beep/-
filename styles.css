@@ -172,3 +172,25 @@ main > section.utility-view:not([hidden]):not([aria-hidden="true"]){
 
 /* Ensure hidden controls stay hidden even when component styles set display:flex. */
 [hidden]{display:none!important}
+
+/* News Center */
+.news-toolbar{margin:18px 0 16px;padding:15px;border:1px solid var(--line);border-radius:13px;background:#ffffff06}
+.news-toolbar-top{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.news-toolbar-top>div{display:grid;gap:4px}.news-toolbar-top strong{font-size:14px}.news-toolbar-top small{font-size:10px;color:var(--muted)}
+.news-toolbar-top button{border:1px solid var(--line);border-radius:8px;background:#ffffff09;color:var(--text);padding:8px 11px;font-size:11px}
+.news-filters{display:grid;grid-template-columns:minmax(0,1fr) 150px 150px;gap:8px;margin-top:12px}
+.news-filters input,.news-filters select{min-width:0;width:100%;background:#0d1522;color:var(--text);border:1px solid var(--line);border-radius:8px;padding:10px;font:inherit;font-size:11px}
+.news-feed{display:grid;gap:11px}
+.news-card{padding:16px;border:1px solid var(--line);border-radius:13px;background:linear-gradient(145deg,#172337,#101824)}
+.news-card-top{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.news-category,.news-pill{font-size:9px;padding:4px 8px;border-radius:20px;background:#9eacff18;color:#bdc8ff;border:1px solid #9eacff35}
+.news-pill{color:#c7d1df;background:#ffffff08;border-color:var(--line)}
+.news-pill.medium{color:#f1d39c;background:#e6b66d12;border-color:#e6b66d40}
+.news-pill.high{color:#ffb7a9;background:#ff8d7c15;border-color:#ff8d7c50}
+.news-card h3{font-size:14px;line-height:1.55;margin:11px 0 7px;color:var(--text)}
+.news-summary{font-size:11px;line-height:1.75;color:#c1ccdc;margin:0 0 10px;white-space:pre-wrap}
+.news-meta{font-size:9px;color:var(--muted)}
+.news-verification{display:block;font-size:9px;color:#e7c58f;margin:8px 0}
+.news-card>a{font-size:10px;color:#aebcff;text-decoration:none}
+.news-footnote{font-size:10px;color:var(--muted);line-height:1.6;margin:14px 0 24px}
+@media(max-width:600px){.news-filters{grid-template-columns:1fr 1fr}.news-filters input{grid-column:1/-1}.news-card{padding:13px}}
