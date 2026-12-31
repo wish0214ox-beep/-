@@ -59,3 +59,13 @@
 .approve-action{border:0;background:#9de0c4;color:#10251d;font-weight:800}
 .reject-action{border:1px solid #ef9b9b70;background:#ef9b9b12;color:#ffb6b6}
 @media(max-width:650px){.task-card,.agent-action{align-items:stretch;flex-direction:column}.task-controls,.agent-action-controls{justify-content:flex-start}.task-form-row{align-items:stretch}.task-form-row button{width:100%}}
+
+
+/* Full-screen navigation drawer: never show sidebar beside the active view. */
+.layout{min-height:100dvh}
+aside{position:fixed;inset:0 auto 0 0;width:min(86vw,295px);height:100dvh;min-height:0;overflow:auto;transform:translateX(-105%);transition:transform .22s ease;box-shadow:20px 0 50px #0007;z-index:30}
+aside.open{transform:translateX(0)}
+main{width:100%;height:100dvh;min-height:0;margin:0;overflow:hidden}
+.mobile-scrim:not([hidden]){display:block;position:fixed;inset:0;z-index:25;background:#0009}
+@media(min-width:651px){.mobile-scrim:not([hidden]){display:block}}
+@media(max-width:650px){main{margin:0}}
