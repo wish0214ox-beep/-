@@ -148,14 +148,26 @@ async function init(){
   status("等待雲端資料庫設定");$("cloudSetupHint").textContent="網路資料庫程式已寫入 GitHub；完成 Supabase 專案設定後即可登入使用。";
   visible($("cloudLoginForm"),false);return;
  }
- client=window.supabase.createClient(cfg.supabaseUrl,cfg.publishableKey,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});
- client.auth.onAuthStateChange((_event,session)=>authState(session?.user||null));
- const {data:{session}}=await client.auth.getSession();authState(session?.user||null);
+ client=window.supabase.createClient(cfg.supabaseUrl,cfg.publishableKey,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true,flowType:"pkce"}});
+ // Defer auth UI work until Supabase releases its internal auth lock.
+ client.auth.onAuthStateChange((_event,session)=>{
+  const user=session?.user||null;
+  setTimeout(()=>authState(user),0);
+ });
+ const {data:{session},error:sessionError}=await client.auth.getSession();
+ if(sessionError)status("讀取登入狀態失敗："+sessionError.message,true);
+ else authState(session?.user||null);
  $("cloudLoginForm").onsubmit=e=>{e.preventDefault();busyRun(async()=>{
-  const {error}=await client.auth.signInWithOtp({email:$("cloudEmail").value.trim(),options:{shouldCreateUser:true,emailRedirectTo:location.origin+location.pathname}});
-  if(error)throw error;status("登入／註冊連結已寄出，請開啟電子郵件完成驗證。");
+  const email=$("cloudEmail").value.trim().toLowerCase();
+  if(!email)throw Error("請輸入電子郵件地址。");
+  const {error}=await client.auth.signInWithOtp({email,options:{shouldCreateUser:true,emailRedirectTo:location.origin+location.pathname}});
+  if(error)throw error;status("登入／註冊連結已寄出，請開啟電子郵件完成驗證。若連結已過期，請重新寄送。");
  },"正在寄送登入連結…");};
- $("cloudLogout").onclick=()=>busyRun(async()=>{const {error}=await client.auth.signOut();if(error)throw error;authState(null);},"正在登出…");
+ $("cloudLogout").onclick=()=>busyRun(async()=>{
+  const {error}=await client.auth.signOut({scope:"local"});
+  if(error)throw error;
+  authState(null);
+ },"正在登出…");
  $("cloudSourceForm").onsubmit=e=>{e.preventDefault();busyRun(async()=>{
   const d=await api("add_source",{url:$("cloudSourceUrl").value.trim(),source_type:$("cloudSourceType").value,poll_interval_minutes:Number($("cloudPollMinutes").value)||5});
   $("cloudSourceUrl").value="";status(d.sync?.status==="success"?"來源已加入並完成首次同步。":"來源已加入；首次同步有錯誤，請查看來源狀態。");await refresh();
