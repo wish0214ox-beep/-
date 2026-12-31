@@ -22,7 +22,7 @@ function sources(items){
  const now=Date.now();let healthy=0,stale=0,failed=0,paused=0;
  for(const s of items){
   const age=s.last_fetched_at?now-new Date(s.last_fetched_at).getTime():Infinity;
-  const threshold=Math.max(30,Number(s.poll_interval_minutes)||5)*3*60000;
+  const interval=Math.max(5,Number(s.poll_interval_minutes)||5);const threshold=Math.max(30,interval*3)*60000;
   const bad=!!s.last_error||String(s.last_status||"").includes("error")||String(s.last_status||"").includes("failed");
   const isStale=!!s.active&&(bad?false:(age>threshold||(!s.last_fetched_at&&s.next_fetch_at&&new Date(s.next_fetch_at).getTime()<now-30*60000)));
   const state=!s.active?"已暫停":bad?"同步異常":isStale?"更新逾期":"正常";
