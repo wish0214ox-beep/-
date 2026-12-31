@@ -94,3 +94,12 @@ header .header-left{padding-left:44px}
 .mobile-scrim:not([hidden]){display:block!important;position:fixed;inset:0;z-index:55;background:#0009}
 .utility-view{overflow-y:auto;min-height:0}
 @media(max-width:650px){#menu{top:12px;left:8px}header .header-left{padding-left:42px}#sidebar{padding:16px!important}}
+
+
+/* Stable, visible menu control in the header; no off-screen fixed positioning. */
+header .header-left{padding:0 0 0 14px!important;gap:12px!important}
+header .header-left #menu{position:static!important;display:inline-flex!important;align-items:center!important;justify-content:center!important;flex:0 0 42px!important;width:42px!important;height:42px!important;visibility:visible!important;opacity:1!important;transform:none!important;z-index:70!important;background:#182538!important;border:1px solid #9eacff70!important;border-radius:10px!important;color:#edf3ff!important;font-size:22px!important;box-shadow:0 3px 14px #0007!important}
+#sidebar{display:flex!important;visibility:visible!important;opacity:1!important}
+#sidebar:not(.open){pointer-events:none}
+#sidebar.open{pointer-events:auto}
+#closeMenu{display:inline-grid!important;place-items:center!important;margin-left:auto!important;flex:0 0 40px!important;background:#ffffff12!important;color:#fff!important}
