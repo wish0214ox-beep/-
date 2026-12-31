@@ -194,7 +194,23 @@ async function init(){
   },"正在處理資料來源…");
  };
 }
-window.MyAICloudKnowledge={
+async function memoryApi(action,values={}) {
+  const {data:{session}}=await client.auth.getSession();
+  if(!session?.access_token)throw Error("請先到「知識文件 → 網路資料庫」登入帳號，才能啟用跨裝置雲端記憶。");
+  const r=await fetch(cfg.supabaseUrl.replace(/\\/$/,"")+"/functions/v1/public-ai",{
+    method:"POST",headers:{"Content-Type":"application/json","apikey":cfg.publishableKey,"Authorization":"Bearer "+session.access_token},
+    body:JSON.stringify({action,...values})
+  });
+  const d=await r.json().catch(()=>({}));
+  if(!r.ok)throw Error(d.error||"雲端記憶服務錯誤");
+  return d;
+}
+window.MyAICloudKnowledge={memory:{
+  add:async(content)=>memoryApi("memory_add",{content}),
+  search:async(query)=>memoryApi("memory_search",{query}),
+  list:async()=>memoryApi("memory_list"),
+  remove:async(id)=>memoryApi("memory_delete",{id})
+},
  search:async(query)=>{
   if(!client||!String(query||"").trim())return [];
   const {data:{session}}=await client.auth.getSession();
