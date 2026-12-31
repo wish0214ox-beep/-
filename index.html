@@ -2,10 +2,10 @@
 <html lang="zh-Hant">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#101522"><meta name="description" content="微醺 個人智慧助理：多模型、記憶、知識庫與語音">
-<title>微醺 個人智慧助理</title>
+<meta name="theme-color" content="#101522"><meta name="description" content="微醺公開 AI 工作空間：自備模型金鑰、私人知識庫與公開知識共享。">
+<title>微醺 AI｜公開智慧工作空間</title>
 <link rel="manifest" href="./manifest.webmanifest"><link rel="icon" href="./assets/icon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="./styles.css?v=13"><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script><script defer src="./cloud-config.js"></script><script defer src="./app.js"></script><script defer src="./cloud-knowledge.js"></script>
+<link rel="stylesheet" href="./styles.css?v=14"><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script><script defer src="./cloud-config.js"></script><script defer src="./app.js"></script><script defer src="./cloud-knowledge.js"></script>
 </head>
 <body>
 <div class="layout">
@@ -24,7 +24,7 @@
 </aside>
 <main>
 <header>
-  <div class="header-left"><button id="menu" class="icon" aria-label="開啟選單">☰</button><div><small>YOUR PRIVATE AI</small><h1 id="heading">AI 對話</h1></div></div>
+  <div class="header-left"><button id="menu" class="icon" aria-label="開啟選單">☰</button><div><small>PUBLIC AI WORKSPACE</small><h1 id="heading">AI 對話</h1></div></div>
   <div class="header-actions">
     <select id="activeModel" aria-label="目前模型"><option value="">尚未設定模型</option></select>
     <button id="exportChat" class="quiet" title="匯出目前對話">⇩ <span>匯出</span></button>
@@ -35,16 +35,16 @@
 <section id="chat" class="view chat-view">
   <div id="thread" class="thread">
     <div id="welcome" class="welcome">
-      <div class="orb">✦</div><small>PERSONAL AI WORKSPACE</small>
+      <div class="orb">✦</div><small>PUBLIC AI WORKSPACE</small>
       <h2>你好，今天想完成什麼？</h2>
-      <p>連接你自己的 AI 模型，打造能協助學習、創作、研究與開發的個人工作空間。</p>
+      <p>任何人都能使用微醺。連接你自己的相容模型 API；你的 API 金鑰與個人對話留在自己的瀏覽器。</p>
       <div class="suggestions">
         <button data-prompt="幫我整理今天的任務，排出優先順序並估算時間。"><b>✧</b><span>整理今日任務</span><small>規劃與安排</small></button>
         <button data-prompt="請用循序漸進的方式教我一個新知識，最後出幾題練習。"><b>⌘</b><span>學習新知識</span><small>教學與練習</small></button>
         <button data-prompt="請協助我設計一個完整的程式專案，包含架構、檔案與程式碼。"><b>⌁</b><span>開發程式</span><small>設計與除錯</small></button>
         <button data-prompt="幫我發想一個有特色的創意企劃，並分析可行性。"><b>◇</b><span>創意發想</span><small>點子與企劃</small></button>
       </div>
-      <div class="welcome-note">ⓘ 第一次使用請先開啟設定，新增支援 OpenAI 相容 API 的模型。</div>
+      <div class="welcome-note">ⓘ 公開使用版採自備模型金鑰（BYOK），微醺不會把站長的 API 金鑰提供給訪客，也不會替訪客代付模型費用。</div>
     </div>
     <div id="messages" class="messages" aria-live="polite"></div>
     <div id="thinking" class="thinking" hidden><i></i><i></i><i></i> AI 正在思考…</div>
@@ -77,13 +77,20 @@
 </section>
 
 <section id="knowledge" class="view utility-view" hidden>
-  <div class="utility-head"><div class="eyebrow">YOUR KNOWLEDGE BASE</div><h2>知識文件</h2><p>本機文件與雲端網路知識分區管理。雲端資料預設私人，來源可暫停、重抓與移除。</p></div>
+  <div class="utility-head"><div class="eyebrow">YOUR KNOWLEDGE BASE</div><h2>知識文件</h2><p>公開共享區可供所有訪客搜尋；你的個人文件與雲端來源仍然預設私人。</p></div>
+  <section class="public-knowledge-panel">
+    <div class="eyebrow">COMMUNITY KNOWLEDGE</div><h3>公開知識共享區</h3>
+    <p>搜尋其他使用者明確選擇公開的文件。私人文件、對話與個人記憶不會出現在這裡。</p>
+    <form id="publicKnowledgeSearch" class="cloud-search"><input id="publicKnowledgeQuery" type="search" placeholder="搜尋公開共享知識…" required><button type="submit">搜尋公開資料</button></form>
+    <p id="publicKnowledgeStatus" class="hint">尚未搜尋。你也可以不登入，直接查詢公開知識。</p>
+    <div id="publicKnowledgeResults" class="cloud-search-results"></div>
+  </section>
   <section id="cloudKnowledge" class="cloud-panel">
     <div class="cloud-panel-head"><div><div class="eyebrow">MYAI CLOUD KNOWLEDGE</div><h3>網路資料庫</h3><p>RSS／Atom、Sitemap 與公開網頁收集，預設每 5 分鐘檢查更新。</p></div><span id="cloudStatus" class="cloud-status" data-state="ok">初始化中…</span></div>
-    <p id="cloudSetupHint" class="hint">登入後即可管理你的雲端知識來源。文章會保留原始網址供查證。</p>
+    <p id="cloudSetupHint" class="hint">公開訪客可搜尋共享知識。登入／註冊後可管理自己的雲端來源；新收集文件預設私人。</p>
     <form id="cloudLoginForm" class="cloud-login" autocomplete="on">
       <input id="cloudEmail" type="email" required placeholder="你的電子郵件">
-      <button type="submit">寄送登入連結</button>
+      <button type="submit">登入／註冊</button>
     </form>
     <div class="cloud-user-row"><small id="cloudUser"></small><button id="cloudLogout" type="button" class="secondary" hidden>登出</button></div>
     <div id="cloudWorkspace" hidden>
