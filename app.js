@@ -8,7 +8,33 @@ const modePrompts={
  creative:"創意協作模式：提出有差異化的方向，說明特色、受眾與落地方法。",
  research:"研究助理模式：區分可查證事實、推論與未知；引用提供的來源，不得捏造連結或研究結果。"
 };
+
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
+let mediaDBPromise=null;
+function openMediaDB(){
+ if(!("indexedDB" in window))return Promise.reject(new Error("IndexedDB unavailable"));
+ if(mediaDBPromise)return mediaDBPromise;
+ mediaDBPromise=new Promise((resolve,reject)=>{
+  const req=indexedDB.open("myai-media-v1",1);
+  req.onupgradeneeded=()=>{const d=req.result;if(!d.objectStoreNames.contains("images"))d.createObjectStore("images");};
+  req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error||new Error("IndexedDB open failed"));
+ });
+ return mediaDBPromise;
+}
+async function storeImage(img){
+ try{
+  const d=await openMediaDB(),blob=await (await fetch(img.dataUrl)).blob(),imageId=uid();
+  await new Promise((resolve,reject)=>{const tx=d.transaction("images","readwrite");tx.objectStore("images").put({blob,name:img.name,mime:blob.type},imageId);tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error);});
+  return {id:imageId,name:img.name,mime:blob.type};
+ }catch{return null;}
+}
+async function loadImageData(imageId){
+ try{
+  const d=await openMediaDB(),record=await new Promise((resolve,reject)=>{const req=d.transaction("images","readonly").objectStore("images").get(imageId);req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error);});
+  if(!record||!record.blob)return null;
+  return await new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(String(reader.result));reader.onerror=()=>reject(reader.error);reader.readAsDataURL(record.blob);});
+ }catch{return null;}
+}
 let toastTimer=null,busy=false,pendingImages=[],recognition=null,db=loadDB();
 
 function freshDB(){
@@ -343,12 +369,25 @@ async function handleAttachments(fileList){
  }
  renderImagePreview();renderContextChips();
 }
-function buildApiMessages(chat,query,images,webData,profile){
- const recent=chat.messages.slice(-36).map(m=>({role:m.role==="assistant"?"assistant":"user",content:m.content}));
- if(images&&images.length){
-  const last=recent[recent.length-1];const content=[{type:"text",text:query||"請分析附件圖片。"}];
-  images.forEach(img=>content.push({type:"image_url",image_url:{url:img.dataUrl}}));
-  last.content=content;
+async function buildApiMessages(chat,query,images,webData,profile){
+ const recent=[];
+ for(const m of chat.messages.slice(-36)){
+  let messageContent=m.content;
+  if(m.role==="user"&&Array.isArray(m.attachmentRefs)&&m.attachmentRefs.length){
+   const parts=[{type:"text",text:m.content||"請分析附件圖片。"}];
+   for(const ref of m.attachmentRefs){
+    const dataUrl=await loadImageData(ref.id);
+    if(dataUrl)parts.push({type:"image_url",image_url:{url:dataUrl}});
+   }
+   if(parts.length>1)messageContent=parts;
+  }
+  recent.push({role:m.role==="assistant"?"assistant":"user",content:messageContent});
+ }
+ if(images&&images.length&&recent.length){
+  const last=recent[recent.length-1];
+  const parts=Array.isArray(last.content)?last.content:[{type:"text",text:query||"請分析附件圖片。"}];
+  images.forEach(img=>parts.push({type:"image_url",image_url:{url:img.dataUrl}}));
+  last.content=parts;
  }
  return [{role:"system",content:buildSystem(query,webData)},...recent];
 }
@@ -391,8 +430,9 @@ async function sendMessage(text){
  if(!profile){openSettings();toast("請先新增一個模型設定");return;}
  const query=text.trim()||(images.length?"請分析這張圖片，描述重要細節並回答可能的問題。":"");
  const chat=ensureChat();
- const names=images.map(x=>x.name);
- const userMessage={role:"user",content:query,attachmentNames:names,time:Date.now()};
+ const names=images.map(x=>x.name),attachmentRefs=[];
+ for(const image of images){const stored=await storeImage(image);if(stored)attachmentRefs.push(stored);}
+ const userMessage={role:"user",content:query,attachmentNames:names,attachmentRefs,time:Date.now()};
  chat.messages.push(userMessage);if(chat.messages.filter(m=>m.role==="user").length===1)chat.title=query.slice(0,30)||"圖片分析";
  chat.updatedAt=Date.now();saveDB();
  pendingImages=[];renderImagePreview();renderContextChips();$("prompt").value="";renderChat();setBusy(true);
@@ -407,7 +447,7 @@ async function sendMessage(text){
     if(!opened)searchWarning+=" 請允許瀏覽器開啟新分頁。";
    }
   }
-  let apiMessages=buildApiMessages(chat,query,images,webData,profile);
+  let apiMessages=await buildApiMessages(chat,query,images,webData,profile);
   const assistant={role:"assistant",content:"",time:Date.now(),modelName:profile.name};
   chat.messages.push(assistant);
   const answer=await callChat(profile,apiMessages,true,value=>{assistant.content=value;const last=$("messages").lastElementChild;if(last){const b=last.querySelector(".bubble");if(b)b.textContent=value;}$("thread").scrollTop=$("thread").scrollHeight;});
@@ -420,7 +460,8 @@ async function sendMessage(text){
     const secondMessage={role:"assistant",content:"第二模型正在交叉檢查…",time:Date.now(),modelName:second.name};
     chat.messages.push(secondMessage);saveDB();renderChat();
     try{
-     const secondMessages=buildApiMessages(chat,query,images,webData,second);
+     const secondMessages=await buildApiMessages({messages:chat.messages.slice(0,-1)},query,images,webData,second);
+     secondMessages[0].content+="\\n\\n請以獨立的第二模型角度檢查前一個模型的答案，指出正確之處、錯誤風險與遺漏；不要為了附和而照抄。";
      secondMessage.content=await callChat(second,secondMessages,false,null);
      secondMessage.time=Date.now();
     }catch(e){secondMessage.content="第二模型連線失敗："+e.message;}
