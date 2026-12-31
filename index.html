@@ -87,12 +87,10 @@
   </section>
   <section id="cloudKnowledge" class="cloud-panel">
     <div class="cloud-panel-head"><div><div class="eyebrow">MYAI CLOUD KNOWLEDGE</div><h3>網路資料庫</h3><p>RSS／Atom、Sitemap 與公開網頁收集，預設每 5 分鐘檢查更新。</p></div><span id="cloudStatus" class="cloud-status" data-state="ok">初始化中…</span></div>
-    <p id="cloudSetupHint" class="hint">公開訪客可搜尋共享知識。登入後可管理自己的雲端來源；新收集文件預設私人。Google 登入需要站長完成一次 OAuth 設定；完成後訪客不必收取驗證信。</p>
+    <p id="cloudSetupHint" class="hint">公開訪客可搜尋共享知識。登入後可管理自己的雲端來源；新收集文件預設私人。使用電子郵件接收一次性登入連結即可。</p>
     <form id="cloudLoginForm" class="cloud-login" autocomplete="on">
-      <button id="googleLogin" type="button" class="google-login-button"><span aria-hidden="true">G</span> 使用 Google 帳號登入／註冊</button>
-      <div class="login-divider"><span>或使用電子郵件</span></div>
       <input id="cloudEmail" type="email" required placeholder="你的電子郵件">
-      <button type="submit">寄送登入連結</button>
+      <button type="submit">寄送電子郵件登入連結</button>
     </form>
     <div class="cloud-user-row"><small id="cloudUser"></small><button id="cloudLogout" type="button" class="secondary" hidden>登出</button></div>
     <div id="cloudWorkspace" hidden>
