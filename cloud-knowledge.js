@@ -76,7 +76,7 @@ async function refresh(){
 async function coreApi(action,values={}){
  const {data:{session}}=await client.auth.getSession();
  if(!session?.access_token)throw Error("請先登入站長帳號。");
- const r=await fetch(cfg.supabaseUrl.replace(/\\/$/,"")+"/functions/v1/public-ai",{
+ const r=await fetch(cfg.supabaseUrl.replace(/\/$/,"")+"/functions/v1/public-ai",{
   method:"POST",headers:{"Content-Type":"application/json","apikey":cfg.publishableKey,"Authorization":"Bearer "+session.access_token},
   body:JSON.stringify({action,...values})
  });
