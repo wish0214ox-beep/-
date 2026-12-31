@@ -1,4 +1,4 @@
-const CACHE="myai-shell-v13";
+const CACHE="myai-shell-v14";
 const FILES=["./","./index.html","./styles.css","./app.js","./cloud-config.js","./cloud-knowledge.js","./manifest.webmanifest","./assets/icon.svg"];
 self.addEventListener("install",event=>{
  event.waitUntil(caches.open(CACHE).then(cache=>cache.addAll(FILES)).then(()=>self.skipWaiting()));
