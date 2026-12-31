@@ -1,7 +1,118 @@
 <!doctype html>
-<html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#101522"><meta name="description" content="MyAI 個人智慧助理"><title>MyAI 個人智慧助理</title><link rel="manifest" href="./manifest.webmanifest"><link rel="icon" href="./assets/icon.svg"><link rel="stylesheet" href="./styles.css"><script defer src="./app.js"></script></head>
-<body><div class="layout"><aside id="sidebar"><div class="brand"><b>M</b><span><strong>MyAI</strong><small>PERSONAL AI</small></span><button id="closeMenu" class="mobile">×</button></div><button id="newChat" class="new">＋ 開始新對話</button><nav><button data-view="chat" class="selected">◈ AI 對話</button><button data-view="memory">✧ 個人記憶</button><button data-view="files">▤ 知識文件</button></nav><h3>最近對話</h3><div id="history"></div><footer><i id="dot"></i><span id="status">尚未連線</span><button id="settingsSide">⚙</button></footer></aside><main><header><button id="menu" class="mobile">☰</button><div><small>YOUR PRIVATE AI</small><h1 id="heading">AI 對話</h1></div><button id="settings">⚙ 設定</button></header>
-<section id="chat" class="view"><div id="thread"><div id="welcome"><div class="orb">✦</div><small>PERSONAL AI WORKSPACE</small><h2>你好，今天想完成什麼？</h2><p>連接自己的本機 AI，建立專屬智慧工作空間。</p><div class="suggestions"><button data-prompt="幫我規劃今天的任務，排出優先順序。">✧ 整理今日任務</button><button data-prompt="請循序漸進教我一個新知識。">⌘ 學習新知識</button><button data-prompt="幫我設計一個完整的程式專案。">⌁ 開發程式</button><button data-prompt="幫我發想一個創意企劃。">◇ 創意發想</button></div><p class="notice">ⓘ 請先到設定填入模型 API 網址。</p></div><div id="messages"></div><p id="thinking" hidden>AI 正在思考…</p></div><form id="composer"><div id="chips"></div><textarea id="prompt" rows="2" placeholder="傳送訊息給 MyAI…"></textarea><div class="composer-foot"><select id="mode"><option value="general">一般模式</option><option value="study">學習模式</option><option value="coding">程式模式</option><option value="creative">創作模式</option><option value="research">研究模式</option></select><label class="filebtn">＋ 文件<input id="upload" type="file" accept=".txt,.md" multiple hidden></label><button type="button" id="voice">♩ 語音</button><button class="send">↑</button></div></form><p class="disclaimer">對話預設儲存在此瀏覽器。重要資訊請再次查證。</p></section>
-<section id="memory" class="view" hidden><h2>個人記憶</h2><p>只有你新增的內容會放入 AI 提示詞，可隨時刪除。</p><form id="memoryForm"><input id="memoryText" maxlength="500" placeholder="例如：我偏好繁體中文、回答要有步驟"><button>＋ 新增記憶</button></form><div id="memoryList"></div></section>
-<section id="files" class="view" hidden><h2>知識文件</h2><p>匯入 TXT 或 Markdown，文件會保存在此瀏覽器。</p><label class="drop">＋ 選擇文字文件<input id="knowledgeUpload" type="file" accept=".txt,.md" multiple hidden></label><div id="fileList"></div></section></main></div>
-<div id="modal" class="overlay" hidden><section class="dialog"><div class="dialog-head"><h2>AI 設定</h2><button id="closeSettings">×</button></div><label>AI 名稱<input id="aiName" value="MyAI"></label><label>OpenAI 相容 API 網址<input id="api" placeholder="http://127.0.0.1:8080/v1"></label><label>模型 ID<input id="model" placeholder="local-model"></label><label>API Key（只存目前分頁）<input id="key" type="password" autocomplete="off"></label><label>系統指令<textarea id="system" rows="4">你是一位可靠、有條理的繁體中文個人助理。不確定時請坦白，不要捏造資料。</textarea></label><p id="feedback">API Key 不會寫入程式碼。訊息會傳送到你指定的 API 主機。</p><div class="actions"><button id="test">測試連線</button><button id="save">儲存設定</button></div></section></div><div id="toast" hidden></div></body></html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#101522"><meta name="description" content="MyAI 個人智慧助理：多模型、記憶、知識庫與語音">
+<title>MyAI 個人智慧助理</title>
+<link rel="manifest" href="./manifest.webmanifest"><link rel="icon" href="./assets/icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="./styles.css"><script defer src="./app.js"></script>
+</head>
+<body>
+<div class="layout">
+<aside id="sidebar">
+  <div class="brand"><b>M</b><span><strong>MyAI</strong><small>PERSONAL AI WORKSPACE</small></span><button id="closeMenu" class="mobile icon">×</button></div>
+  <button id="newChat" class="new-chat">＋ 開始新對話</button>
+  <nav aria-label="主要功能">
+    <button data-view="chat" class="selected">◈ <span>AI 對話</span></button>
+    <button data-view="memory">✧ <span>個人記憶</span></button>
+    <button data-view="knowledge">▤ <span>知識文件</span></button>
+  </nav>
+  <div class="section-label">最近對話 <button id="clearChats">清除</button></div>
+  <div id="history" class="history"></div>
+  <footer><i id="connectionDot"></i><div><strong id="connectionStatus">尚未連線</strong><small id="modelStatus">設定模型 API</small></div><button id="settingsSide" class="icon" aria-label="設定">⚙</button></footer>
+</aside>
+<main>
+<header>
+  <div class="header-left"><button id="menu" class="mobile icon" aria-label="開啟選單">☰</button><div><small>YOUR PRIVATE AI</small><h1 id="heading">AI 對話</h1></div></div>
+  <div class="header-actions">
+    <select id="activeModel" aria-label="目前模型"><option value="">尚未設定模型</option></select>
+    <button id="exportChat" class="quiet" title="匯出目前對話">⇩ <span>匯出</span></button>
+    <button id="settings" class="settings-button">⚙ <span>設定</span></button>
+  </div>
+</header>
+
+<section id="chat" class="view chat-view">
+  <div id="thread" class="thread">
+    <div id="welcome" class="welcome">
+      <div class="orb">✦</div><small>PERSONAL AI WORKSPACE</small>
+      <h2>你好，今天想完成什麼？</h2>
+      <p>連接你自己的 AI 模型，打造能協助學習、創作、研究與開發的個人工作空間。</p>
+      <div class="suggestions">
+        <button data-prompt="幫我整理今天的任務，排出優先順序並估算時間。"><b>✧</b><span>整理今日任務</span><small>規劃與安排</small></button>
+        <button data-prompt="請用循序漸進的方式教我一個新知識，最後出幾題練習。"><b>⌘</b><span>學習新知識</span><small>教學與練習</small></button>
+        <button data-prompt="請協助我設計一個完整的程式專案，包含架構、檔案與程式碼。"><b>⌁</b><span>開發程式</span><small>設計與除錯</small></button>
+        <button data-prompt="幫我發想一個有特色的創意企劃，並分析可行性。"><b>◇</b><span>創意發想</span><small>點子與企劃</small></button>
+      </div>
+      <div class="welcome-note">ⓘ 第一次使用請先開啟設定，新增支援 OpenAI 相容 API 的模型。</div>
+    </div>
+    <div id="messages" class="messages" aria-live="polite"></div>
+    <div id="thinking" class="thinking" hidden><i></i><i></i><i></i> AI 正在思考…</div>
+  </div>
+  <div class="composer-wrap">
+    <div id="imagePreview" class="image-preview"></div>
+    <div id="contextChips" class="context-chips"></div>
+    <form id="composer" class="composer">
+      <textarea id="prompt" rows="2" placeholder="傳送訊息給 MyAI…（Enter 傳送，Shift + Enter 換行）" aria-label="訊息內容"></textarea>
+      <div class="composer-bottom">
+        <div class="composer-tools">
+          <select id="mode" aria-label="對話模式">
+            <option value="general">◈ 一般</option><option value="study">✧ 學習</option><option value="coding">⌘ 程式</option><option value="creative">◇ 創作</option><option value="research">◎ 研究</option>
+          </select>
+          <label class="tool-button" title="上傳圖片或文件">＋ <span>附件</span><input id="attachmentInput" type="file" accept="image/*,.txt,.md,.markdown,.pdf,.docx" multiple hidden></label>
+          <button type="button" class="tool-button" id="voiceInput" title="語音輸入">♩ <span>語音</span></button>
+          <label class="search-toggle"><input id="webSearchToggle" type="checkbox"><span>◎ 網路搜尋</span></label>
+        </div>
+        <button class="send-button" id="sendButton" type="submit" aria-label="傳送">↑</button>
+      </div>
+    </form>
+    <p class="disclaimer">對話與記憶預設保存在此瀏覽器。圖片只會在本次送出時暫存；重要資訊請再次查證。</p>
+  </div>
+</section>
+
+<section id="memory" class="view utility-view" hidden>
+  <div class="utility-head"><div class="eyebrow">PERSONAL CONTEXT</div><h2>個人記憶</h2><p>只儲存你明確新增的偏好與背景。AI 會依問題關鍵字挑選相關記憶；你可以隨時修改或刪除。</p></div>
+  <form id="memoryForm" class="inline-form"><input id="memoryText" maxlength="600" placeholder="例如：我偏好繁體中文，解說請分步驟並提供範例"><button type="submit">＋ 新增記憶</button></form>
+  <div id="memoryList" class="item-list"></div>
+</section>
+
+<section id="knowledge" class="view utility-view" hidden>
+  <div class="utility-head"><div class="eyebrow">YOUR KNOWLEDGE BASE</div><h2>知識文件</h2><p>加入 TXT、Markdown、PDF 或 DOCX。MyAI 會依問題檢索相關段落，而不是每次把整份文件全部塞進提示詞。</p></div>
+  <label class="drop-zone" for="knowledgeInput"><span>＋</span><strong>選擇知識文件</strong><small>支援 TXT、MD、PDF、DOCX；每份最多 4 MB</small></label>
+  <input id="knowledgeInput" type="file" accept=".txt,.md,.markdown,.pdf,.docx" multiple hidden>
+  <div id="fileList" class="item-list"></div>
+</section>
+</main>
+</div>
+
+<div id="settingsModal" class="overlay" hidden>
+<section class="dialog" role="dialog" aria-modal="true" aria-labelledby="settingsTitle">
+  <div class="dialog-head"><div><div class="eyebrow">CONFIGURATION</div><h2 id="settingsTitle">MyAI 設定</h2></div><button id="closeSettings" class="icon" aria-label="關閉">×</button></div>
+  <div class="dialog-body">
+    <div class="setting-section"><h3>模型管理</h3>
+      <label>選擇模型設定<select id="profileSelect"></select></label>
+      <div class="two-col"><label>模型顯示名稱<input id="profileName" placeholder="例如：手機本機模型"></label><label>模型 ID<input id="modelId" placeholder="local-model"></label></div>
+      <label>OpenAI 相容 API 網址<input id="apiBase" type="url" placeholder="http://127.0.0.1:8080/v1"></label>
+      <label>API Key（只保存在此分頁）<input id="apiKey" type="password" autocomplete="off" placeholder="沒有金鑰可留空"></label>
+      <div class="button-row"><button id="testConnection" class="secondary">測試連線</button><button id="saveProfile" class="primary">儲存模型</button><button id="newProfile" class="secondary">新增模型</button><button id="deleteProfile" class="danger">刪除</button></div>
+      <label>第二模型（可選，用於交叉檢查）<select id="compareProfile"><option value="">不使用第二模型</option></select></label>
+    </div>
+    <div class="setting-section"><h3>AI 個性</h3>
+      <label>AI 顯示名稱<input id="aiName" value="MyAI" maxlength="32"></label>
+      <label>系統指令<textarea id="systemPrompt" rows="4">你是一位可靠、清楚、有條理的繁體中文個人助理。先理解使用者目標，再提供實用答案；不確定時坦白說明，不要捏造資料。</textarea></label>
+    </div>
+    <div class="setting-section"><h3>網路搜尋（選用）</h3>
+      <p class="hint">需要自行取得搜尋服務 API Key。支援 Tavily Search；金鑰只存在目前分頁，沒有金鑰時可用外部搜尋頁面手動查找。</p>
+      <label>Tavily API Key（只保存在此分頁）<input id="searchKey" type="password" autocomplete="off" placeholder="tvly-…"></label>
+    </div>
+    <div class="setting-section"><h3>資料與隱私</h3>
+      <p class="hint">聊天、記憶和文件存在此瀏覽器的 localStorage。API Key 使用 sessionStorage，關閉分頁後需重填。匯出備份不會包含 API Key。</p>
+      <div class="button-row"><button id="exportBackup" class="secondary">匯出全部備份</button><label class="secondary file-label">匯入備份<input id="importBackup" type="file" accept="application/json,.json" hidden></label></div>
+    </div>
+    <p id="settingsFeedback" class="feedback" aria-live="polite">請勿把私密金鑰提交至 GitHub。送出的訊息會傳送到你指定的模型或搜尋服務。</p>
+    <div class="dialog-actions"><button id="saveSettings" class="primary">完成</button></div>
+  </div>
+</section>
+</div>
+<div id="toast" class="toast" hidden></div>
+<div id="mobileScrim" class="mobile-scrim" hidden></div>
+</body></html>
