@@ -586,6 +586,12 @@ async function buildApiMessages(chat,query,fallbackImages,webData,profile,cloudM
    last.content=parts;
   }
  }
+ // Gemini requires the request to end with a user turn. Older chats may contain
+ // an unfinished assistant message after a failed request; discard trailing turns.
+ while(recent.length && recent[recent.length-1].role==="assistant") recent.pop();
+ if(!recent.length || recent[recent.length-1].role!=="user"){
+  recent.push({role:"user",content:String(query||"請接續目前對話。")});
+ }
  return [{role:"system",content:buildSystem(query,webData,cloudMemories,cloudDocuments)},...recent];
 }
 async function callChat(profile,messages,stream,updateFn,tools){
