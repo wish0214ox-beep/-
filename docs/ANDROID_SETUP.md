@@ -6,6 +6,10 @@
 3. 從 Android 主畫面啟動 微醺。首次使用先建立模型設定。
 
 ## 連接模型
+### 免費模型快速設定
+
+沒有模型服務商時，可先到 [OpenRouter API Keys](https://openrouter.ai/keys) 建立金鑰，再輸入：模型顯示名稱「微醺」、模型 ID `openrouter/free`、API 網址 `https://openrouter.ai/api/v1`，最後貼入自己的 API Key。免費模型有每日與每分鐘請求限制，模型供應也可能變動；請確認選用的是免費模型，不要啟用付費模型或附加功能。
+
 微醺 是前端介面，不會在 GitHub Pages 上執行模型。你需要另行啟動本機或遠端模型伺服器，且伺服器須提供 OpenAI 相容端點。模型 API base 通常形如 `http://127.0.0.1:8080/v1`。
 
 ### 重要的 Android 限制
