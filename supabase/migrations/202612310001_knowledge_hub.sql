@@ -1,5 +1,6 @@
 -- MyAI Cloud Knowledge Hub
 create extension if not exists vector with schema extensions;
+create extension if not exists pg_trgm with schema extensions;
 
 create table if not exists public.knowledge_sources (
  id uuid primary key default gen_random_uuid(),
@@ -44,6 +45,8 @@ create index if not exists knowledge_sources_due_idx on public.knowledge_sources
 create index if not exists knowledge_sources_owner_idx on public.knowledge_sources(owner_id,created_at desc);
 create index if not exists knowledge_documents_owner_idx on public.knowledge_documents(owner_id,fetched_at desc);
 create index if not exists knowledge_documents_search_idx on public.knowledge_documents using gin(search_vector);
+create index if not exists knowledge_documents_title_trgm_idx on public.knowledge_documents using gin(title extensions.gin_trgm_ops);
+create index if not exists knowledge_documents_excerpt_trgm_idx on public.knowledge_documents using gin(excerpt extensions.gin_trgm_ops);
 create index if not exists knowledge_documents_embedding_idx on public.knowledge_documents using hnsw (embedding extensions.vector_cosine_ops) where embedding is not null;
 create index if not exists knowledge_ingest_runs_owner_idx on public.knowledge_ingest_runs(owner_id,started_at desc);
 
@@ -77,7 +80,10 @@ as $$
  where (auth.role()='service_role' or p_owner_id=auth.uid())
    and (d.owner_id=p_owner_id or d.visibility='public')
    and length(trim(coalesce(search_query,'')))>0
-   and d.search_vector @@ websearch_to_tsquery('simple',search_query)
+   and (d.search_vector @@ websearch_to_tsquery('simple',search_query)
+        or d.title ilike '%' || search_query || '%'
+        or d.excerpt ilike '%' || search_query || '%'
+        or d.content ilike '%' || search_query || '%')
  order by rank desc,d.fetched_at desc
  limit greatest(1,least(coalesce(match_count,10),50));
 $$;
