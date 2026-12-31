@@ -25,9 +25,57 @@ function safeUrl(raw:string) {
  if(m){const a=+m[1],b=+m[2];if([0,10,127,224,255].includes(a)||(a===169&&b===254)||(a===172&&b>=16&&b<=31)||(a===192&&b===168)||(a===100&&b>=64&&b<=127))throw new Error("不允許私有或保留 IP。");}
  u.hash="";return u;
 }
+function ipv4Public(ip:string) {
+ const p=ip.split(".").map(Number);
+ if(p.length!==4||p.some(x=>!Number.isInteger(x)||x<0||x>255))return false;
+ const [a,b,c]=p;
+ if(a===0||a===10||a===127||a>=224)return false;
+ if(a===100&&b>=64&&b<=127)return false;
+ if(a===169&&b===254)return false;
+ if(a===172&&b>=16&&b<=31)return false;
+ if(a===192&&(b===0||b===168))return false;
+ if(a===192&&b===0&&c===0)return false;
+ if(a===198&&(b===18||b===19||b===51))return false;
+ if(a===203&&b===0&&c===113)return false;
+ return true;
+}
+function ipv6Public(ip:string) {
+ const s=ip.toLowerCase().split("%")[0];
+ if(s==="::"||s==="::1"||s.startsWith("::ffff:"))return false;
+ // Only global-unicast 2000::/3; exclude documentation and transition ranges.
+ if(!/^[23]/.test(s))return false;
+ if(s.startsWith("2001:db8:")||s.startsWith("2002:"))return false;
+ return true;
+}
+async function assertPublicHost(u:URL) {
+ const host=u.hostname.toLowerCase().replace(/^\\[|\\]$/g,"");
+ if(/^\\d{1,3}(?:\\.\\d{1,3}){3}$/.test(host)){
+  if(!ipv4Public(host))throw new Error("不允許私有或保留 IP。");
+  return;
+ }
+ if(host.includes(":")){
+  if(!ipv6Public(host))throw new Error("不允許非公開 IPv6 位址。");
+  return;
+ }
+ let addresses:string[]=[];
+ try{
+  const [a,aaaa]=await Promise.allSettled([
+   Deno.resolveDns(host,"A"),
+   Deno.resolveDns(host,"AAAA")
+  ]);
+  if(a.status==="fulfilled")addresses.push(...a.value);
+  if(aaaa.status==="fulfilled")addresses.push(...aaaa.value);
+ }catch{}
+ if(!addresses.length)throw new Error("無法安全確認來源網域的 DNS 位址，已拒絕連線。");
+ for(const ip of addresses){
+  const v4=ip.includes(".")&&!ip.includes(":");
+  if(v4?!ipv4Public(ip):!ipv6Public(ip))throw new Error("來源網域解析到非公開 IP，已阻擋以避免 SSRF。");
+ }
+}
 async function getPublic(raw:string) {
  let u=safeUrl(raw);
  for(let i=0;i<4;i++){
+  await assertPublicHost(u);
   const ctl=new AbortController(),timer=setTimeout(()=>ctl.abort(),12000);
   let r:Response;
   try{r=await fetch(u.toString(),{redirect:"manual",signal:ctl.signal,headers:{
@@ -135,7 +183,16 @@ async function syncSource(source:any,owner:string){
 async function action(name:string,p:any,owner:string|null){
  if(name==="sync_due"){
   const {data,error}=await db.from("knowledge_sources").select("*").eq("active",true).lte("next_fetch_at",new Date().toISOString()).order("next_fetch_at").limit(6);if(error)throw error;
-  const results=[];for(const s of data||[])results.push(await syncSource(s,s.owner_id));
+  const results=[];for(const s of data||[]){
+   const {data:allowed,error:limitError}=await db.rpc("consume_knowledge_rate_limit",{
+    p_subject:s.owner_id,p_bucket:"sync",p_limit:6,p_window_seconds:600
+   });
+   if(limitError||allowed!==true){
+    results.push({source_id:s.id,status:"skipped",error:limitError?"rate limit check unavailable":"owner sync rate limit reached"});
+    continue;
+   }
+   results.push(await syncSource(s,s.owner_id));
+  }
   const {data:pending,error:pe}=await db.from("knowledge_documents").select("id,owner_id,title,excerpt,content,metadata").neq("metadata->>v","2").limit(50);if(pe)throw pe;
   let reclassified=0;
   for(const doc of pending||[]){
