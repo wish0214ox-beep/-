@@ -352,7 +352,8 @@ async function syncLocalMemories(){
  const button=$("syncMemories"),key=$("memoryApiKey").value.trim()||memoryApiKey(),userId=$("memoryUserId").value.trim()||memoryUserId();
  if(!key){$("settingsFeedback").textContent="請先填入 Mem0 API Key。";return;}
  if(!$("memoryCloudEnabled").checked){$("settingsFeedback").textContent="請先勾選「啟用雲端記憶保存與檢索」。";return;}
- button.disabled=true;sessionStorage.setItem("myai.memoryApiKey",key);db.settings.memoryUserId=userId;db.settings.memoryCloudEnabled=true;saveDB();
+ button.disabled=true;sessionStorage.setItem("myai.memoryApiKey",key);db.settings.memoryUserId=userId;db.settings.memoryCloudEnabled=true;
+ db.memories=db.memories.map(m=>typeof m==="string"?{id:uid(),text:m,createdAt:Date.now()}:m);saveDB();
  const pending=db.memories.filter(m=>!(m.mem0SubmittedAt&&m.mem0UserId===userId));
  if(!pending.length){$("settingsFeedback").textContent="本機記憶已全部送交此 Mem0 使用者 ID。";button.disabled=false;return;}
  let success=0,failed=0;
