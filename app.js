@@ -271,6 +271,7 @@ function deleteProfile(){
  saveDB();populateSettings();renderModelSelect();updateConnection(false);
 }
 function saveAppSettings(){
+ if(normalizeBase($("apiBase").value))saveProfile();
  db.settings.aiName=$("aiName").value.trim()||"MyAI";
  db.settings.systemPrompt=$("systemPrompt").value.trim()||defaultSystem;
  db.settings.compareProfileId=$("compareProfile").value||"";
@@ -521,7 +522,9 @@ async function importBackup(file){
   const knownDocs=new Set(db.documents.map(x=>x.name+"|"+(x.text||"").slice(0,80)));
   obj.documents.forEach(d=>{const k=d.name+"|"+(d.text||"").slice(0,80);if(!knownDocs.has(k))db.documents.push(d);});
   if(Array.isArray(obj.profiles))obj.profiles.forEach(p=>{if(p.id&&!db.profiles.some(x=>x.id===p.id))db.profiles.push(p);});
-  saveDB();renderAll();toast("備份匯入完成。API Key 未匯入，請重新設定。");
+  if(obj.settings&&typeof obj.settings==="object")db.settings={...db.settings,...obj.settings};
+  if(db.settings.activeProfileId&&!db.profiles.some(p=>p.id===db.settings.activeProfileId))db.settings.activeProfileId=db.profiles[0]?.id||"";
+  saveDB();renderAll();renderModelSelect();toast("備份匯入完成。API Key 未匯入，請重新設定。");
  }catch(e){toast("匯入失敗："+e.message);}
 }
 function clearChats(){
