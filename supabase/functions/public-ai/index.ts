@@ -44,6 +44,40 @@ Deno.serve(async(req:Request)=>{
   if(new TextEncoder().encode(rawBody).byteLength>4_500_000) return json({error:"這次訊息或附件太大，請縮小附件後再試。"},413);
   let payload:any;
   try { payload=JSON.parse(rawBody); } catch { return json({error:"請求格式不正確。"},400); }
+  if(payload?.action==="search") {
+    const query=String(payload?.query||"").trim().slice(0,400);
+    if(query.length<2) return json({error:"請輸入至少 2 個字的搜尋內容。"},400);
+    let searchResponse:Response;
+    try {
+      searchResponse=await fetch("https://api.tavily.com/search",{
+        method:"POST",
+        headers:{"Content-Type":"application/json","X-Tavily-Access-Mode":"keyless"},
+        body:JSON.stringify({query,search_depth:"basic",max_results:5,include_answer:true,include_raw_content:false}),
+        signal:AbortSignal.timeout(25000)
+      });
+    } catch {
+      return json({error:"目前無法連線到免費網路搜尋服務，請稍後再試。"},502);
+    }
+    const raw=await searchResponse.text();
+    let searchData:any={};
+    try { searchData=raw?JSON.parse(raw):{}; } catch { searchData={}; }
+    if(!searchResponse.ok) {
+      const detail=String(searchData?.detail?.error||searchData?.detail||searchData?.error||"").slice(0,300);
+      const status=searchResponse.status===429?429:searchResponse.status===401?503:502;
+      return json({error:searchResponse.status===429?"免費網路搜尋目前流量較高，請稍後再試。":"免費網路搜尋暫時無法使用。",detail},status);
+    }
+    const results=(Array.isArray(searchData.results)?searchData.results:[])
+      .filter((item:any)=>item&&typeof item.url==="string"&&/^https?:\/\//i.test(item.url))
+      .slice(0,5)
+      .map((item:any)=>({
+        title:String(item.title||item.url).slice(0,240),
+        url:item.url,
+        content:String(item.content||"").slice(0,5000),
+        publishedDate:String(item.published_date||"").slice(0,80)
+      }));
+    if(!results.length&&!searchData.answer) return json({error:"沒有找到可用的搜尋結果，請換個關鍵字再試。"},404);
+    return json({answer:String(searchData.answer||"").slice(0,5000),results,provider:"Tavily keyless"});
+  }
   if(!Array.isArray(payload?.messages)||payload.messages.length<1||payload.messages.length>30) return json({error:"對話內容格式不正確或訊息過多。"},400);
   const messages=payload.messages.map((m:any)=>({
     role:["system","user","assistant","tool"].includes(m?.role)?m.role:"user",
