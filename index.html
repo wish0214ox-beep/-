@@ -91,13 +91,13 @@
     <div class="setting-section" id="memoryApiSettings"><h3>雲端記憶 API（Mem0）</h3>
       <p class="hint">將你手動保存的記憶同步到 Mem0 雲端，並在新問題時自動搜尋相關記憶。先到 <a href="https://app.mem0.ai/" target="_blank" rel="noopener noreferrer">Mem0 控制台</a> 建立 API Key。此網站是 GitHub Pages 靜態版，金鑰由瀏覽器直接呼叫 API；請使用專用金鑰並留意帳戶額度，不要把金鑰貼到 GitHub。</p>
       <label class="check-setting"><input id="memoryCloudEnabled" type="checkbox"> 啟用雲端記憶保存與檢索</label>
-      <label>Mem0 API Key（只保存在此分頁）<input id="memoryApiKey" type="password" autocomplete="off" placeholder="Mem0 API Key"></label>
+      <label>Mem0 API Key（保存在此裝置）<input id="memoryApiKey" type="password" autocomplete="off" placeholder="Mem0 API Key"></label>
       <label>記憶使用者 ID（跨裝置請使用相同 ID）<input id="memoryUserId" type="text" autocomplete="off" placeholder="由微醺自動建立"></label>
       <div class="button-row"><button id="testMemoryApi" class="secondary" type="button">測試記憶 API</button><button id="syncMemories" class="secondary" type="button">同步本機記憶到雲端</button></div>
     </div>
     <div class="setting-section" id="searchSettings"><h3>網路搜尋 API</h3>
       <p class="hint">微醺使用 <strong>Tavily Search</strong>。可先不填金鑰，直接使用官方免費免金鑰模式（有流量限制）；需要較穩定流量時，再到 <a href="https://app.tavily.com/" target="_blank" rel="noopener noreferrer">Tavily 控制台</a> 建立 API Key，貼到下方欄位。填入金鑰時會透過 Authorization Bearer 標頭驗證。</p>
-      <label>Tavily API Key（只保存在此分頁）<input id="searchKey" type="password" autocomplete="off" placeholder="tvly-…（可留空使用免費模式）"></label>
+      <label>Tavily API Key（保存在此裝置）<input id="searchKey" type="password" autocomplete="off" placeholder="tvly-…（可留空使用免費模式）"></label>
       <div class="button-row"><button id="testSearchApi" class="secondary" type="button">測試網路搜尋</button></div>
     </div>
     <div class="setting-section"><h3>模型管理</h3>
@@ -105,7 +105,7 @@
       <label>選擇模型設定<select id="profileSelect"></select></label>
       <div class="two-col"><label>模型顯示名稱<input id="profileName" placeholder="例如：OpenRouter 免費模型"></label><label>模型 ID<input id="modelId" placeholder="openrouter/free"></label></div>
       <label>OpenAI 相容 API 網址<input id="apiBase" type="url" placeholder="https://openrouter.ai/api/v1"></label>
-      <label>API Key（只保存在此分頁）<input id="apiKey" type="password" autocomplete="off" placeholder="沒有金鑰可留空"></label>
+      <label>API Key（保存在此裝置）<input id="apiKey" type="password" autocomplete="off" placeholder="沒有金鑰可留空"></label>
       <div class="button-row"><button id="testConnection" class="secondary">測試連線</button><button id="saveProfile" class="primary">儲存模型</button><button id="newProfile" class="secondary">新增模型</button><button id="deleteProfile" class="danger">刪除</button></div>
       <label>第二模型（可選，用於交叉檢查）<select id="compareProfile"><option value="">不使用第二模型</option></select></label>
     </div>
@@ -114,8 +114,8 @@
       <label>系統指令<textarea id="systemPrompt" rows="4">你是一位可靠、清楚、有條理的繁體中文個人助理。先理解使用者目標，再提供實用答案；不確定時坦白說明，不要捏造資料。</textarea></label>
     </div>
     <div class="setting-section"><h3>資料與隱私</h3>
-      <p class="hint">聊天、記憶和文件存在此瀏覽器的 localStorage。API Key 使用 sessionStorage，關閉分頁後需重填。匯出備份不會包含 API Key。</p>
-      <div class="button-row"><button id="exportBackup" class="secondary">匯出全部備份</button><label class="secondary file-label">匯入備份<input id="importBackup" type="file" accept="application/json,.json" hidden></label></div>
+      <p class="hint">聊天、記憶和文件存在此瀏覽器的 localStorage。模型、Tavily、Mem0 API Key 也會保存在此裝置，關閉分頁或重新開啟瀏覽器後仍保留；API Key 不會匯出或寫進 GitHub。localStorage 沒有加密，請勿在公用裝置保存金鑰。</p>
+      <div class="button-row"><button id="exportBackup" class="secondary">匯出全部備份</button><label class="secondary file-label">匯入備份<input id="importBackup" type="file" accept="application/json,.json" hidden></label><button id="clearApiKeys" class="danger" type="button">清除此裝置 API Key</button></div>
     </div>
     <p id="settingsFeedback" class="feedback" aria-live="polite">請勿把私密金鑰提交至 GitHub。送出的訊息會傳送到你指定的模型或搜尋服務。</p>
     <div class="dialog-actions"><button id="saveSettings" class="primary">完成</button></div>
