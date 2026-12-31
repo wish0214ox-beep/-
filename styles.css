@@ -208,3 +208,14 @@ main > section.utility-view:not([hidden]):not([aria-hidden="true"]){
 .news-timeline-item>a:hover{text-decoration:underline}
 .news-timeline-item>p{font-size:9px;line-height:1.65;color:#aeb9c9;margin:4px 0 0;white-space:pre-wrap}
 @media(max-width:600px){.news-timeline-head{align-items:flex-start;flex-direction:column;gap:2px}}
+
+/* Transparent heuristic event analysis */
+.news-event-analysis{margin-top:14px;padding:11px;border:1px solid var(--line);border-radius:10px;background:#ffffff08}
+.news-event-analysis>strong{font-size:10px;color:#d6defe}
+.news-event-analysis>p,.news-event-analysis li{font-size:9px;line-height:1.7;color:var(--muted)}
+.news-event-analysis>p{margin:7px 0}
+.news-analysis-common{overflow-wrap:anywhere}
+.news-analysis-differences,.news-checklist ul{margin:6px 0 0;padding-left:17px}
+.news-analysis-differences b,.news-checklist>b{color:#c8d3f5;font-size:9px}
+.news-checklist{margin-top:10px;padding-top:9px;border-top:1px solid var(--line)}
+.news-checklist ul{display:grid;gap:3px}
