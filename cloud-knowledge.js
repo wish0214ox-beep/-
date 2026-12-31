@@ -88,7 +88,7 @@ window.MyAICloudKnowledge={
   if(!session?.access_token)return [];
   const raw=String(query).slice(0,300);
   const terms=new Set((raw.match(/[A-Za-z0-9_]{2,}/g)||[]).map(x=>x.toLowerCase()));
-  for(const run of raw.match(/[\\u3400-\\u9fff]+/g)||[]){
+  for(const run of raw.match(/[\u3400-\u9fff]+/g)||[]){
    const chars=Array.from(run);
    if(chars.length===1)terms.add(chars[0]);
    else for(let i=0;i<chars.length-1;i++)terms.add(chars[i]+chars[i+1]);
