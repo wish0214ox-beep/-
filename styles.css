@@ -168,3 +168,6 @@ main > section.utility-view:not([hidden]):not([aria-hidden="true"]){
 .core-admin-actions{display:flex;justify-content:flex-end;gap:8px;flex-wrap:wrap;margin-top:12px}
 .core-admin-actions button{border:1px solid var(--line);border-radius:8px;padding:9px 13px}
 @media(max-width:520px){.core-admin-grid{grid-template-columns:1fr}.core-admin-panel{padding:13px}}
+
+/* Ensure hidden controls stay hidden even when component styles set display:flex. */
+[hidden]{display:none!important}
