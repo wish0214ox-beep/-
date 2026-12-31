@@ -219,3 +219,13 @@ main > section.utility-view:not([hidden]):not([aria-hidden="true"]){
 .news-analysis-differences b,.news-checklist>b{color:#c8d3f5;font-size:9px}
 .news-checklist{margin-top:10px;padding-top:9px;border-top:1px solid var(--line)}
 .news-checklist ul{display:grid;gap:3px}
+
+/* Cross-date related event suggestions */
+.news-related-events{margin-top:10px;padding:10px;border:1px solid #91a4dc35;border-radius:9px;background:#111b2a}
+.news-related-events>summary{cursor:pointer;font-size:10px;color:#c2ceff;list-style-position:inside}
+.news-related-note{font-size:9px;line-height:1.65;color:var(--muted);margin:8px 0}
+.news-related-list{list-style:none;margin:8px 0 0;padding:0;display:grid;gap:9px}
+.news-related-list li{display:grid;gap:4px;padding-top:8px;border-top:1px solid var(--line);min-width:0}
+.news-related-list small,.news-related-list span{font-size:9px;line-height:1.6;color:var(--muted)}
+.news-related-list a{font-size:10px;line-height:1.6;color:#c7d2ff;text-decoration:none;overflow-wrap:anywhere}
+.news-related-list a:hover{text-decoration:underline}
