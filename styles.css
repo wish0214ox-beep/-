@@ -229,3 +229,28 @@ main > section.utility-view:not([hidden]):not([aria-hidden="true"]){
 .news-related-list small,.news-related-list span{font-size:9px;line-height:1.6;color:var(--muted)}
 .news-related-list a{font-size:10px;line-height:1.6;color:#c7d2ff;text-decoration:none;overflow-wrap:anywhere}
 .news-related-list a:hover{text-decoration:underline}
+
+/* News trend analysis dashboard */
+.news-trend-panel{margin:0 0 14px;padding:15px;border:1px solid var(--line);border-radius:13px;background:#ffffff06}
+.news-trend-heading{display:grid;gap:4px;margin-bottom:11px}
+.news-trend-heading strong{font-size:13px;color:var(--text)}
+.news-trend-heading small{font-size:9px;line-height:1.6;color:var(--muted)}
+.news-trend-metrics{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:7px}
+.news-trend-metric{display:grid;gap:4px;padding:9px;border:1px solid var(--line);border-radius:9px;background:#ffffff05;min-width:0}
+.news-trend-metric strong{font-size:17px;color:#d5defe;font-variant-numeric:tabular-nums}
+.news-trend-metric small{font-size:9px;color:var(--muted)}
+.news-trend-columns{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:13px}
+.news-trend-list{display:grid;gap:7px;min-width:0}
+.news-trend-list>strong,.news-trend-daily>strong{font-size:10px;color:#cbd5f5}
+.news-trend-row{display:grid;grid-template-columns:minmax(0,72px) minmax(0,1fr) 20px;gap:6px;align-items:center}
+.news-trend-row>span{font-size:9px;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.news-trend-row>small{font-size:9px;color:var(--muted);text-align:right;font-variant-numeric:tabular-nums}
+.news-trend-track{height:5px;border-radius:9px;background:#ffffff12;overflow:hidden}
+.news-trend-track i{display:block;height:100%;border-radius:9px;background:#9eacff}
+.news-trend-daily{margin-top:14px;padding-top:11px;border-top:1px solid var(--line)}
+.news-trend-bars{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px;align-items:end;margin-top:8px}
+.news-trend-day{display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:4px;min-width:0}
+.news-trend-day small{font-size:8px;color:var(--muted);font-variant-numeric:tabular-nums}
+.news-trend-day i{display:block;width:min(100%,22px);min-height:4px;border-radius:4px 4px 0 0;background:#aebcff}
+.news-trend-day span{font-size:8px;color:var(--muted)}
+@media(max-width:600px){.news-trend-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}.news-trend-columns{grid-template-columns:1fr}.news-trend-row{grid-template-columns:minmax(0,90px) minmax(0,1fr) 20px}}
