@@ -89,9 +89,10 @@
   <div class="dialog-head"><div><div class="eyebrow">CONFIGURATION</div><h2 id="settingsTitle">微醺 設定</h2></div><button id="closeSettings" class="icon" aria-label="關閉">×</button></div>
   <div class="dialog-body">
     <div class="setting-section"><h3>模型管理</h3>
+      <p class="hint">還沒有模型服務？可先使用 OpenRouter 的免費模型：<a href="https://openrouter.ai/keys" target="_blank" rel="noopener noreferrer">建立 API Key</a>。服務商目前提供免費模型方案，但有使用次數限制；請勿購買點數或選擇付費模型。</p>
       <label>選擇模型設定<select id="profileSelect"></select></label>
-      <div class="two-col"><label>模型顯示名稱<input id="profileName" placeholder="例如：手機本機模型"></label><label>模型 ID<input id="modelId" placeholder="local-model"></label></div>
-      <label>OpenAI 相容 API 網址<input id="apiBase" type="url" placeholder="http://127.0.0.1:8080/v1"></label>
+      <div class="two-col"><label>模型顯示名稱<input id="profileName" placeholder="例如：OpenRouter 免費模型"></label><label>模型 ID<input id="modelId" placeholder="openrouter/free"></label></div>
+      <label>OpenAI 相容 API 網址<input id="apiBase" type="url" placeholder="https://openrouter.ai/api/v1"></label>
       <label>API Key（只保存在此分頁）<input id="apiKey" type="password" autocomplete="off" placeholder="沒有金鑰可留空"></label>
       <div class="button-row"><button id="testConnection" class="secondary">測試連線</button><button id="saveProfile" class="primary">儲存模型</button><button id="newProfile" class="secondary">新增模型</button><button id="deleteProfile" class="danger">刪除</button></div>
       <label>第二模型（可選，用於交叉檢查）<select id="compareProfile"><option value="">不使用第二模型</option></select></label>
