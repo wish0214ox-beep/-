@@ -25,6 +25,17 @@
 
 ## 模型設定
 
+## 免費模型入門（OpenRouter）
+
+若你還沒有模型服務商，可用 [OpenRouter API Keys](https://openrouter.ai/keys) 建立 API Key，並在 MyAI 設定中填入：
+
+- 模型顯示名稱：`微醺`
+- 模型 ID：`openrouter/free`
+- API 網址：`https://openrouter.ai/api/v1`
+- API Key：貼上你剛建立的金鑰
+
+這個路由會選擇可用的免費模型。免費額度會受速率與每日請求數限制，OpenRouter 文件目前列出的未購買點數帳戶免費模型上限為每日 50 次、每分鐘 20 次；免費模型可能變動或暫時不可用。請勿加購點數、不要使用付費模型或付費附加功能，並先確認模型列表的價格標示為 $0。免費服務不代表無限使用。
+
 模型服務必須支援 OpenAI 相容的 `/v1/models` 和 `/v1/chat/completions` 端點。微醺 不內建模型，也不會自動提供免費推論額度。
 
 在 微醺 → 設定 → 模型管理，填入服務商提供的 API 網址、模型 ID 及金鑰。可新增多組模型設定。API Key 只放在目前分頁的 `sessionStorage`，關閉分頁後需再次輸入。不要把金鑰貼進程式碼或提交至 Repository。
