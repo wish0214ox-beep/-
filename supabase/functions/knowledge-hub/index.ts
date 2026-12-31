@@ -1,0 +1,148 @@
+import "jsr:@supabase/functions-js/edge-runtime.d.ts";
+import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+
+const URL = Deno.env.get("SUPABASE_URL")!;
+const KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
+const db = createClient(URL, KEY, { auth: { persistSession: false, autoRefreshToken: false } });
+const cors = {
+  "Access-Control-Allow-Origin": "https://wish0214ox-beep.github.io",
+  "Access-Control-Allow-Headers": "authorization, apikey, content-type, x-knowledge-cron",
+  "Access-Control-Allow-Methods": "POST, OPTIONS", "Vary": "Origin"
+};
+const reply = (data: unknown, status=200) => new Response(JSON.stringify(data), {
+  status, headers: { ...cors, "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" }
+});
+const text = (s:string) => s.replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g,"$1")
+ .replace(/<(script|style|noscript|svg)\b[^>]*>[\s\S]*?<\/\1>/gi," ")
+ .replace(/<[^>]+>/g," ").replace(/&nbsp;|&#160;/gi," ").replace(/&amp;/gi,"&")
+ .replace(/&lt;/gi,"<").replace(/&gt;/gi,">").replace(/&quot;/gi,'"')
+ .replace(/&#39;|&apos;/gi,"'").replace(/\s+/g," ").trim();
+function safeUrl(raw:string) {
+ const u=new URL(raw); const h=u.hostname.toLowerCase().replace(/^\[|\]$/g,"");
+ if(!["http:","https:"].includes(u.protocol)||u.username||u.password) throw new Error("只允許一般 HTTP／HTTPS 公開網址。");
+ if(!h||h==="localhost"||h.endsWith(".localhost")||h.endsWith(".local")||h.endsWith(".internal")||h==="metadata.google.internal"||h==="0.0.0.0"||h==="::1"||h.startsWith("fc")||h.startsWith("fd")||h.startsWith("fe80:")) throw new Error("為避免 SSRF，不允許本機或內網網址。");
+ const m=h.match(/^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/);
+ if(m){const a=+m[1],b=+m[2];if([0,10,127,224,255].includes(a)||(a===169&&b===254)||(a===172&&b>=16&&b<=31)||(a===192&&b===168)||(a===100&&b>=64&&b<=127))throw new Error("不允許私有或保留 IP。");}
+ u.hash="";return u;
+}
+async function getPublic(raw:string) {
+ let u=safeUrl(raw);
+ for(let i=0;i<4;i++){
+  const ctl=new AbortController(),timer=setTimeout(()=>ctl.abort(),12000);
+  let r:Response;
+  try{r=await fetch(u.toString(),{redirect:"manual",signal:ctl.signal,headers:{
+    "User-Agent":"MyAI-KnowledgeBot/1.0 (+https://wish0214ox-beep.github.io/-/)",
+    "Accept":"text/html,application/rss+xml,application/atom+xml,application/xml,text/xml,text/plain;q=0.9,*/*;q=0.5"
+  }});}finally{clearTimeout(timer);}
+  if([301,302,303,307,308].includes(r.status)){const loc=r.headers.get("location");if(!loc)return r;u=safeUrl(new URL(loc,u).toString());continue;}
+  return r;
+ }
+ throw new Error("網址重新導向過多。");
+}
+async function robotsAllowed(u:URL) {
+ try{
+  const r=await getPublic(new URL("/robots.txt",u.origin).toString());
+  if(r.status===404)return true;if(!r.ok)return r.status>=500?false:true;
+  const lines=(await r.text()).slice(0,100000).split(/\r?\n/);let active=false;const disallow:string[]=[];
+  for(const line of lines){const i=line.indexOf(":");if(i<0)continue;const k=line.slice(0,i).trim().toLowerCase(),v=line.slice(i+1).trim();
+   if(k==="user-agent")active=v==="*"||v.toLowerCase().includes("myai");
+   else if(active&&k==="disallow"&&v)disallow.push(v);
+   else if(active&&k==="allow"&&v){for(let j=disallow.length-1;j>=0;j--)if(v.startsWith(disallow[j]))disallow.splice(j,1);}
+  }
+  return !disallow.some(p=>u.pathname.startsWith(p));
+ }catch{return false;}
+}
+async function checkedPage(raw:string) {
+ const u=safeUrl(raw);if(!(await robotsAllowed(u)))throw new Error("robots.txt 不允許抓取此網址。");
+ const r=await getPublic(u.toString());if(!r.ok)throw new Error("來源回應 HTTP "+r.status);
+ const body=(await r.text()).slice(0,1500000);
+ return {u,body,type:r.headers.get("content-type")||"",etag:r.headers.get("etag"),modified:r.headers.get("last-modified")};
+}
+function val(block:string,name:string){const m=block.match(new RegExp("<"+name+"(?:\\s[^>]*)?>([\\s\\S]*?)<\\/"+name+">","i"));return m?text(m[1]):"";}
+function feedItems(xml:string,base:URL){
+ return [...xml.matchAll(/<(item|entry)\b[^>]*>([\s\S]*?)<\/\1>/gi)].slice(0,25).map(m=>{
+  const b=m[2],atom=b.match(/<link\b[^>]*href=["']([^"']+)["'][^>]*>/i),href=atom?.[1]||val(b,"link")||val(b,"guid");
+  try{return {url:new URL(href,base).toString(),title:val(b,"title"),excerpt:(val(b,"description")||val(b,"summary")||val(b,"content:encoded")||val(b,"content")).slice(0,3500),published_at:val(b,"pubDate")||val(b,"published")||val(b,"updated")||null};}catch{return null;}
+ }).filter(Boolean) as any[];
+}
+function sitemapUrls(xml:string,base:URL){return [...xml.matchAll(/<loc[^>]*>([\s\S]*?)<\/loc>/gi)].slice(0,20).map(m=>{try{return new URL(text(m[1]),base).toString();}catch{return "";}}).filter(Boolean);}
+function htmlInfo(html:string,url:string){
+ const title=text((html.match(/<title[^>]*>([\s\S]*?)<\/title>/i)||[])[1]||"")||url;
+ const desc=text((html.match(/<meta\b(?=[^>]*(?:name|property)=["'](?:description|og:description)["'])(?=[^>]*content=["']([^"']*)["'])[^>]*>/i)||[])[1]||"");
+ const main=(html.match(/<(?:main|article)\b[^>]*>([\s\S]*?)<\/(?:main|article)>/i)||[])[1]||html;
+ const content=text(main).slice(0,12000);
+ const links=[...html.matchAll(/<a\b[^>]*href=["']([^"'#]+)["'][^>]*>/gi)].slice(0,160).map(m=>{try{return new URL(m[1],url).toString();}catch{return "";}}).filter(Boolean);
+ return {title,excerpt:(desc||content).slice(0,3500),content,links};
+}
+async function hash(s:string){const b=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(s));return [...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,"0")).join("");}
+async function saveDoc(owner:string,source:string,x:any){
+ const canonical=safeUrl(x.url).toString(),content=String(x.content||x.excerpt||"").slice(0,12000),title=String(x.title||canonical).slice(0,500),excerpt=String(x.excerpt||content).slice(0,3500);
+ if(!content.trim()&&!title.trim())return "skipped";
+ const digest=await hash(title+"\n"+excerpt+"\n"+content);
+ const {data:old,error:look}=await db.from("knowledge_documents").select("id,content_hash").eq("owner_id",owner).eq("canonical_url",canonical).maybeSingle();
+ if(look)throw look;if(old?.content_hash===digest)return "unchanged";
+ const {error}=await db.from("knowledge_documents").upsert({owner_id:owner,source_id:source,canonical_url:canonical,url:canonical,title,excerpt,content,content_hash:digest,published_at:x.published_at||null,fetched_at:new Date().toISOString(),visibility:"private",metadata:{crawler:"myai-knowledge-hub",v:1}},{onConflict:"owner_id,canonical_url"});
+ if(error)throw error;return old?"updated":"added";
+}
+async function syncSource(source:any,owner:string){
+ const {data:run,error:re}=await db.from("knowledge_ingest_runs").insert({owner_id:owner,source_id:source.id,status:"running"}).select("id").single();if(re)throw re;
+ let seen=0,added=0,updated=0;
+ try{
+  const first=await checkedPage(source.url),base=first.u,body=first.body;
+  const feed=/<(?:rss|feed)\b/i.test(body)||/rss|atom|xml/i.test(first.type)||source.source_type==="rss";
+  const map=/<(?:urlset|sitemapindex)\b/i.test(body)||source.source_type==="sitemap";
+  let items:any[]=[];
+  if(feed)items=feedItems(body,base);
+  else if(map)items=sitemapUrls(body,base).filter(x=>new URL(x).hostname===base.hostname).slice(0,12).map(url=>({url,title:url}));
+  else{const page=htmlInfo(body,source.url);items=[{url:source.url,...page}];const internal=[...new Set(page.links.filter(x=>{try{return new URL(x).hostname===base.hostname&&new URL(x).pathname!==base.pathname;}catch{return false;}}))].slice(0,5);items.push(...internal.map(url=>({url,title:url})));}
+  if(!items.length&&feed)items=[{url:source.url,title:base.hostname,excerpt:text(body).slice(0,3000),content:text(body).slice(0,8000)}];
+  const unique=[...new Map(items.map(x=>[x.url,x])).values()].slice(0,12);
+  for(const item of unique){
+   let doc=item;
+   try{if(item.url!==source.url&&new URL(item.url).hostname===base.hostname&&(!item.content||item.content.length<250)){
+    const page=await checkedPage(item.url);if(!/<(?:rss|feed|urlset)\b/i.test(page.body)){const info=htmlInfo(page.body,item.url);doc={...item,title:item.title&&item.title!==item.url?item.title:info.title,excerpt:item.excerpt||info.excerpt,content:info.content};}
+   }}catch{/* Keep published feed excerpt if the article is inaccessible. */}
+   const result=await saveDoc(owner,source.id,{...doc,title:doc.title||doc.url});seen++;if(result==="added")added++;if(result==="updated")updated++;
+  }
+  await db.from("knowledge_sources").update({title:source.title||base.hostname,last_fetched_at:new Date().toISOString(),next_fetch_at:new Date(Date.now()+Math.max(5,source.poll_interval_minutes||5)*60000).toISOString(),last_status:"success",last_error:null,etag:first.etag,last_modified:first.modified,updated_at:new Date().toISOString()}).eq("id",source.id);
+  await db.from("knowledge_ingest_runs").update({status:"success",pages_seen:seen,documents_added:added,documents_updated:updated,finished_at:new Date().toISOString()}).eq("id",run.id);
+  return {source_id:source.id,status:"success",pages_seen:seen,documents_added:added,documents_updated:updated};
+ }catch(e){
+  const msg=String(e?.message||e).slice(0,900);
+  await db.from("knowledge_sources").update({last_status:"error",last_error:msg,next_fetch_at:new Date(Date.now()+15*60000).toISOString(),updated_at:new Date().toISOString()}).eq("id",source.id);
+  await db.from("knowledge_ingest_runs").update({status:"failed",pages_seen:seen,documents_added:added,documents_updated:updated,error_message:msg,finished_at:new Date().toISOString()}).eq("id",run.id);
+  return {source_id:source.id,status:"failed",error:msg};
+ }
+}
+async function action(name:string,p:any,owner:string|null){
+ if(name==="sync_due"){
+  const {data,error}=await db.from("knowledge_sources").select("*").eq("active",true).lte("next_fetch_at",new Date().toISOString()).order("next_fetch_at").limit(6);if(error)throw error;
+  const results=[];for(const s of data||[])results.push(await syncSource(s,s.owner_id));return {processed:results.length,results};
+ }
+ if(!owner)throw new Error("請先登入雲端知識庫。");
+ if(name==="list_sources"){const {data,error}=await db.from("knowledge_sources").select("id,url,title,source_type,active,poll_interval_minutes,last_fetched_at,next_fetch_at,last_status,last_error,created_at").eq("owner_id",owner).order("created_at",{ascending:false});if(error)throw error;return {sources:data||[]};}
+ if(name==="list_documents"){const {data,error}=await db.from("knowledge_documents").select("id,source_id,title,url,excerpt,published_at,fetched_at,visibility").eq("owner_id",owner).order("fetched_at",{ascending:false}).limit(30);if(error)throw error;return {documents:data||[]};}
+ if(name==="add_source"){
+  const u=safeUrl(String(p.url||"")),url=u.toString();
+  const {data,error}=await db.from("knowledge_sources").insert({owner_id:owner,url,normalized_url:url,title:u.hostname,source_type:["auto","rss","sitemap","page"].includes(p.source_type)?p.source_type:"auto",poll_interval_minutes:Math.max(5,Math.min(1440,Number(p.poll_interval_minutes)||5)),next_fetch_at:new Date().toISOString()}).select("*").single();
+  if(error){if(error.code==="23505")throw new Error("這個來源已經加入過了。");throw error;}
+  return {source:data,sync:await syncSource(data,owner)};
+ }
+ if(name==="sync_source"){const {data,error}=await db.from("knowledge_sources").select("*").eq("id",String(p.source_id||"")).eq("owner_id",owner).maybeSingle();if(error)throw error;if(!data)throw new Error("找不到來源");return await syncSource(data,owner);}
+ if(name==="sync_all"){const {data,error}=await db.from("knowledge_sources").select("*").eq("owner_id",owner).eq("active",true).order("next_fetch_at").limit(10);if(error)throw error;const results=[];for(const s of data||[])results.push(await syncSource(s,owner));return {processed:results.length,results};}
+ if(name==="toggle_source"){const {data,error}=await db.from("knowledge_sources").update({active:!!p.active,next_fetch_at:new Date().toISOString(),updated_at:new Date().toISOString()}).eq("id",String(p.source_id||"")).eq("owner_id",owner).select("id,active").maybeSingle();if(error)throw error;if(!data)throw new Error("找不到來源");return {source:data};}
+ if(name==="delete_source"){const {error}=await db.from("knowledge_sources").delete().eq("id",String(p.source_id||"")).eq("owner_id",owner);if(error)throw error;return {ok:true};}
+ if(name==="search"){const q=String(p.query||"").trim().slice(0,300);if(!q)return {results:[]};const {data,error}=await db.rpc("search_knowledge_documents",{p_owner_id:owner,search_query:q,match_count:Math.max(1,Math.min(20,Number(p.limit)||10))});if(error)throw error;return {results:data||[]};}
+ throw new Error("不支援的操作。");
+}
+Deno.serve(async(req:Request)=>{
+ if(req.method==="OPTIONS")return new Response("ok",{headers:cors});if(req.method!=="POST")return reply({error:"Method not allowed"},405);
+ try{
+  const origin=req.headers.get("origin");if(origin&&origin!=="https://wish0214ox-beep.github.io"&&!/^http:\/\/localhost(:\d+)?$/.test(origin))return reply({error:"Origin not allowed"},403);
+  const p=await req.json(),name=String(p.action||"");let owner:string|null=null;
+  const token=(req.headers.get("authorization")||"").replace(/^Bearer\s+/i,"");
+  if(token){const {data,error}=await db.auth.getUser(token);if(error||!data.user)return reply({error:"登入已過期，請重新登入。"},401);owner=data.user.id;}
+  if(name==="sync_due"){const supplied=req.headers.get("x-knowledge-cron")||"";const {data,error}=await db.rpc("verify_knowledge_cron_secret",{provided_secret:supplied});if(error||data!==true)return reply({error:"排程驗證失敗"},401);}
+  return reply(await action(name,p,owner));
+ }catch(e){return reply({error:String(e?.message||e).slice(0,1200)},400);}
+});
