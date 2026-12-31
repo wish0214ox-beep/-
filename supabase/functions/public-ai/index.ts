@@ -118,10 +118,16 @@ Deno.serve(async(req:Request)=>{
   const {data:core,error:coreError}=await db.from("myai_core_config").select("display_name,model_id,system_prompt,knowledge_text,temperature,max_output_tokens").eq("id",1).maybeSingle();
   if(coreError||!core) return json({error:"微醺共用核心尚未完成初始化，請稍後再試。"},503);
   const localSystemPrompts=payload.messages.filter((m:any)=>m?.role==="system").map((m:any)=>String(m?.content||"").slice(0,8000)).filter(Boolean);
-  const clientMessages=payload.messages.filter((m:any)=>m?.role!=="system").map((m:any)=>({
-    role:["user","assistant","tool"].includes(m?.role)?m.role:"user",
+  // Gemini's OpenAI-compatible endpoint rejects requests that end on a model turn.
+  // Keep only user/assistant chat turns and remove any orphaned trailing assistant turns.
+  const clientMessages=payload.messages.filter((m:any)=>m?.role==="user"||m?.role==="assistant").map((m:any)=>({
+    role:m.role,
     content:m?.content
   }));
+  while(clientMessages.length && clientMessages[clientMessages.length-1].role==="assistant") clientMessages.pop();
+  if(!clientMessages.length || clientMessages[clientMessages.length-1].role!=="user") {
+    return json({error:"對話格式已自動檢查：最後一則訊息必須是使用者訊息。請重新送出一次。",code:"INVALID_FINAL_TURN"},400);
+  }
   const coreInstruction="目前顯示名稱為「"+String(core.display_name||"微醺")+"」。\\n\\n"+String(core.system_prompt||"")+
     "\n\n【微醺站長維護的共用核心知識】\n"+
     String(core.knowledge_text||"").slice(0,40000)+
