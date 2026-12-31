@@ -155,7 +155,9 @@ async function syncSource(source:any,owner:string){
  let seen=0,added=0,updated=0;
  try{
   const first=await checkedPage(source.url),base=first.u,body=first.body;
-  // CNA RSS terms allow titles, introductions and links; do not fetch full article pages from CNA feeds.
+  // Respect feed publishers' reuse terms: keep these sources to feed-provided titles, excerpts and links.
+  const feedOnlyHosts=["feeds.feedburner.com","www.who.int","news.un.org","www.wto.org","www.worldbank.org","www.president.gov.tw","earthquake.usgs.gov"];
+  const isFeedOnly=feedOnlyHosts.includes(base.hostname.toLowerCase());
   const isCnaFeed=base.hostname.toLowerCase()==="feeds.feedburner.com" && base.pathname.toLowerCase().startsWith("/rsscna/");
   const feed=/<(?:rss|feed)\b/i.test(body)||/rss|atom|xml/i.test(first.type)||source.source_type==="rss";
   const map=/<(?:urlset|sitemapindex)\b/i.test(body)||source.source_type==="sitemap";
@@ -167,7 +169,7 @@ async function syncSource(source:any,owner:string){
   const unique=[...new Map(items.map(x=>[x.url,x])).values()].slice(0,12);
   for(const item of unique){
    let doc=item;
-   try{if(!isCnaFeed&&item.url!==source.url&&new URL(item.url).hostname===base.hostname&&(!item.content||item.content.length<250)){
+   try{if(!isFeedOnly&&!isCnaFeed&&item.url!==source.url&&new URL(item.url).hostname===base.hostname&&(!item.content||item.content.length<250)){
     const page=await checkedPage(item.url);if(!/<(?:rss|feed|urlset)\b/i.test(page.body)){const info=htmlInfo(page.body,item.url);doc={...item,title:item.title&&item.title!==item.url?item.title:info.title,excerpt:item.excerpt||info.excerpt,content:info.content};}
    }}catch{/* Keep published feed excerpt if the article is inaccessible. */}
    const result=await saveDoc(owner,source,{...doc,title:doc.title||doc.url});seen++;if(result==="added")added++;if(result==="updated")updated++;
