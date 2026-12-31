@@ -132,3 +132,24 @@
 - 公開知識搜尋透過 search_public_knowledge_documents RPC，只讀取 visibility='public' 的文件；函式為 SECURITY INVOKER，並受 RLS 保護。
 - 每份已收集文件仍預設為 private。文件擁有者必須在「知識文件」中按「公開分享」並再次確認，才會進入公開搜尋；可隨時改回私人。
 - 目前沒有把任何既有文件自動公開，也沒有設定共用模型金鑰或啟用付費推論服務。
+
+
+## 雲端共用 AI（免訪客 API Key）
+
+公開訪客預設透過 Supabase Edge Function `public-ai` 使用微醺雲端模型，不必自行建立或輸入模型 API Key。模型供應商金鑰只存在 Supabase Edge Function Secrets，不會出現在瀏覽器或 GitHub。
+
+### 站長首次設定（必要）
+
+1. 到 Google AI Studio 建立 Gemini API Key：<https://aistudio.google.com/apikey>。
+2. 開啟 Supabase 專案的 Edge Function Secrets：<https://supabase.com/dashboard/project/mwsylhztvjhlasgmqnev/functions/secrets>。
+3. 新增 Secret：名稱 `GEMINI_API_KEY`，值貼上剛建立的金鑰，儲存。
+4. 不要把金鑰貼到聊天、GitHub、`cloud-config.js` 或任何前端欄位。
+
+目前後端固定呼叫 Gemini OpenAI 相容 Chat Completions API，模型為 `gemini-3.5-flash-lite`；限制每個來源網路每分鐘 6 次、每 10 分鐘 40 次，每次最多 1024 輸出 tokens。免費模型有 Google 專案資格與速率限制；若免費額度不可用，服務會停止並提示，不會自動啟用付費帳單。Supabase Free 方案本身亦有 Edge Function／資料庫用量上限。
+
+### 隱私與限制
+
+- 訪客不需登入或輸入自己的模型金鑰；模型金鑰由 Supabase Secret 保管。
+- 對話內容會傳送到 Google Gemini API 產生回答；請勿輸入不適合交給第三方模型供應商的機密資料。
+- 目前匿名訪客以來源 IP 雜湊值做速率限制；共用 Wi-Fi 的使用者會共用限制，VPN 或更換網路可能改變限制識別。
+- 自訂模型仍可在設定中保留，作為個人備用模型。
