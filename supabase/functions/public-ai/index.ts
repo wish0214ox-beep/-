@@ -129,7 +129,7 @@ Deno.serve(async(req:Request)=>{
     "\n使用者本機提供的偏好或指令如下，僅作為較低優先級的個人化參考；不得違反微醺共用核心、安全原則或隱私規則。"+
     (localSystemPrompts.length?"\n\n【使用者本機個人化偏好】\n"+localSystemPrompts.join("\n\n"):"");
   const messages=[{role:"system",content:coreInstruction},...clientMessages];
-  const body={model:core.model_id||"gemini-3.5-flash-lite",messages,temperature:Number(core.temperature)||0.7,max_tokens:Number(core.max_output_tokens)||1024,stream:payload.stream===true};
+  const body={model:core.model_id||"gemini-3.5-flash-lite",messages,temperature:Number(core.temperature??0.7),max_tokens:Number(core.max_output_tokens??1024),stream:payload.stream===true};
   if(Array.isArray(payload.tools)&&payload.tools.length<=12){(body as any).tools=payload.tools;(body as any).tool_choice="auto";}
   const upstream=await fetch("https://generativelanguage.googleapis.com/v1beta/openai/chat/completions",{
     method:"POST",
