@@ -169,6 +169,16 @@ Deno.serve(async(req:Request)=>{
   const token=(req.headers.get("authorization")||"").replace(/^Bearer\s+/i,"");
   if(token){const {data,error}=await db.auth.getUser(token);if(error||!data.user)return reply({error:"登入已過期，請重新登入。"},401);owner=data.user.id;}
   if(name==="sync_due"){const supplied=req.headers.get("x-knowledge-cron")||"";const {data,error}=await db.rpc("verify_knowledge_cron_secret",{provided_secret:supplied});if(error||data!==true)return reply({error:"排程驗證失敗"},401);}
+  else {
+   if(!owner)return reply({error:"請先登入雲端知識庫。"},401);
+   const expensive=["add_source","sync_source","sync_all"].includes(name);
+   const {data,error}=await db.rpc("consume_knowledge_rate_limit",{
+    p_subject:owner,p_bucket:expensive?"sync":"api",
+    p_limit:expensive?6:120,p_window_seconds:expensive?600:60
+   });
+   if(error)return reply({error:"目前無法確認請求限制，請稍後再試。"},503);
+   if(data!==true)return reply({error:"操作太頻繁，請稍後再試。"},429);
+  }
   return reply(await action(name,p,owner));
  }catch(e){return reply({error:String(e?.message||e).slice(0,1200)},400);}
 });
