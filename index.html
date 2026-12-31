@@ -2,15 +2,15 @@
 <html lang="zh-Hant">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#101522"><meta name="description" content="MyAI 個人智慧助理：多模型、記憶、知識庫與語音">
-<title>MyAI 個人智慧助理</title>
+<meta name="theme-color" content="#101522"><meta name="description" content="微醺 個人智慧助理：多模型、記憶、知識庫與語音">
+<title>微醺 個人智慧助理</title>
 <link rel="manifest" href="./manifest.webmanifest"><link rel="icon" href="./assets/icon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="./styles.css"><script defer src="./app.js"></script>
 </head>
 <body>
 <div class="layout">
 <aside id="sidebar">
-  <div class="brand"><b>M</b><span><strong>MyAI</strong><small>PERSONAL AI WORKSPACE</small></span><button id="closeMenu" class="mobile icon">×</button></div>
+  <div class="brand"><b>M</b><span><strong>微醺</strong><small>PERSONAL AI WORKSPACE</small></span><button id="closeMenu" class="mobile icon">×</button></div>
   <button id="newChat" class="new-chat">＋ 開始新對話</button>
   <nav aria-label="主要功能">
     <button data-view="chat" class="selected">◈ <span>AI 對話</span></button>
@@ -52,7 +52,7 @@
     <div id="imagePreview" class="image-preview"></div>
     <div id="contextChips" class="context-chips"></div>
     <form id="composer" class="composer">
-      <textarea id="prompt" rows="2" placeholder="傳送訊息給 MyAI…（Enter 傳送，Shift + Enter 換行）" aria-label="訊息內容"></textarea>
+      <textarea id="prompt" rows="2" placeholder="傳送訊息給 微醺…（Enter 傳送，Shift + Enter 換行）" aria-label="訊息內容"></textarea>
       <div class="composer-bottom">
         <div class="composer-tools">
           <select id="mode" aria-label="對話模式">
@@ -76,7 +76,7 @@
 </section>
 
 <section id="knowledge" class="view utility-view" hidden>
-  <div class="utility-head"><div class="eyebrow">YOUR KNOWLEDGE BASE</div><h2>知識文件</h2><p>加入 TXT、Markdown、PDF 或 DOCX。MyAI 會依問題檢索相關段落，而不是每次把整份文件全部塞進提示詞。</p></div>
+  <div class="utility-head"><div class="eyebrow">YOUR KNOWLEDGE BASE</div><h2>知識文件</h2><p>加入 TXT、Markdown、PDF 或 DOCX。微醺 會依問題檢索相關段落，而不是每次把整份文件全部塞進提示詞。</p></div>
   <label class="drop-zone" for="knowledgeInput"><span>＋</span><strong>選擇知識文件</strong><small>支援 TXT、MD、PDF、DOCX；每份最多 4 MB</small></label>
   <input id="knowledgeInput" type="file" accept=".txt,.md,.markdown,.pdf,.docx" multiple hidden>
   <div id="fileList" class="item-list"></div>
@@ -86,7 +86,7 @@
 
 <div id="settingsModal" class="overlay" hidden>
 <section class="dialog" role="dialog" aria-modal="true" aria-labelledby="settingsTitle">
-  <div class="dialog-head"><div><div class="eyebrow">CONFIGURATION</div><h2 id="settingsTitle">MyAI 設定</h2></div><button id="closeSettings" class="icon" aria-label="關閉">×</button></div>
+  <div class="dialog-head"><div><div class="eyebrow">CONFIGURATION</div><h2 id="settingsTitle">微醺 設定</h2></div><button id="closeSettings" class="icon" aria-label="關閉">×</button></div>
   <div class="dialog-body">
     <div class="setting-section"><h3>模型管理</h3>
       <label>選擇模型設定<select id="profileSelect"></select></label>
@@ -97,7 +97,7 @@
       <label>第二模型（可選，用於交叉檢查）<select id="compareProfile"><option value="">不使用第二模型</option></select></label>
     </div>
     <div class="setting-section"><h3>AI 個性</h3>
-      <label>AI 顯示名稱<input id="aiName" value="MyAI" maxlength="32"></label>
+      <label>AI 顯示名稱<input id="aiName" value="微醺" maxlength="32"></label>
       <label>系統指令<textarea id="systemPrompt" rows="4">你是一位可靠、清楚、有條理的繁體中文個人助理。先理解使用者目標，再提供實用答案；不確定時坦白說明，不要捏造資料。</textarea></label>
     </div>
     <div class="setting-section"><h3>網路搜尋（選用）</h3>
