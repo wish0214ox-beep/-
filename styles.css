@@ -103,3 +103,8 @@ header .header-left #menu{position:static!important;display:inline-flex!importan
 #sidebar:not(.open){pointer-events:none}
 #sidebar.open{pointer-events:auto}
 #closeMenu{display:inline-grid!important;place-items:center!important;margin-left:auto!important;flex:0 0 40px!important;background:#ffffff12!important;color:#fff!important}
+
+
+/* Hard guarantee: only the selected feature page can be visible. */
+main>.view[hidden],main>.view[aria-hidden="true"]{display:none!important}
+main>.view:not([hidden]):not([aria-hidden="true"]){visibility:visible}
