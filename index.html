@@ -88,6 +88,13 @@
 <section class="dialog" role="dialog" aria-modal="true" aria-labelledby="settingsTitle">
   <div class="dialog-head"><div><div class="eyebrow">CONFIGURATION</div><h2 id="settingsTitle">微醺 設定</h2></div><button id="closeSettings" class="icon" aria-label="關閉">×</button></div>
   <div class="dialog-body">
+    <div class="setting-section" id="memoryApiSettings"><h3>雲端記憶 API（Mem0）</h3>
+      <p class="hint">將你手動保存的記憶同步到 Mem0 雲端，並在新問題時自動搜尋相關記憶。先到 <a href="https://app.mem0.ai/" target="_blank" rel="noopener noreferrer">Mem0 控制台</a> 建立 API Key。此網站是 GitHub Pages 靜態版，金鑰由瀏覽器直接呼叫 API；請使用專用金鑰並留意帳戶額度，不要把金鑰貼到 GitHub。</p>
+      <label class="check-setting"><input id="memoryCloudEnabled" type="checkbox"> 啟用雲端記憶保存與檢索</label>
+      <label>Mem0 API Key（只保存在此分頁）<input id="memoryApiKey" type="password" autocomplete="off" placeholder="Mem0 API Key"></label>
+      <label>記憶使用者 ID（跨裝置請使用相同 ID）<input id="memoryUserId" type="text" autocomplete="off" placeholder="由微醺自動建立"></label>
+      <div class="button-row"><button id="testMemoryApi" class="secondary" type="button">測試記憶 API</button><button id="syncMemories" class="secondary" type="button">同步本機記憶到雲端</button></div>
+    </div>
     <div class="setting-section" id="searchSettings"><h3>網路搜尋 API</h3>
       <p class="hint">搜尋服務目前使用 <strong>Tavily</strong>，不需要另外選服務商。先到 <a href="https://app.tavily.com/" target="_blank" rel="noopener noreferrer">Tavily 控制台</a> 註冊並建立 API Key，再貼到下方欄位。儲存後回到對話，勾選「網路搜尋」才會啟用即時搜尋。</p>
       <label>Tavily API Key（只保存在此分頁）<input id="searchKey" type="password" autocomplete="off" placeholder="tvly-…"></label>
