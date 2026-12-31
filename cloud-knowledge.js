@@ -19,13 +19,23 @@ async function busyRun(fn,msg){
 function sources(items){
  const host=$("cloudSources");host.replaceChildren();
  if(!items.length){host.innerHTML='<p class="hint">尚未加入來源。可貼上 RSS、Sitemap 或公開網站網址。</p>';return;}
+ const now=Date.now();let healthy=0,stale=0,failed=0,paused=0;
  for(const s of items){
+  const age=s.last_fetched_at?now-new Date(s.last_fetched_at).getTime():Infinity;
+  const threshold=Math.max(30,Number(s.poll_interval_minutes)||5)*3*60000;
+  const bad=!!s.last_error||String(s.last_status||"").includes("error")||String(s.last_status||"").includes("failed");
+  const isStale=!!s.active&&(bad?false:(age>threshold||(!s.last_fetched_at&&s.next_fetch_at&&new Date(s.next_fetch_at).getTime()<now-30*60000)));
+  const state=!s.active?"已暫停":bad?"同步異常":isStale?"更新逾期":"正常";
+  if(!s.active)paused++;else if(bad)failed++;else if(isStale)stale++;else healthy++;
   const el=document.createElement("article");el.className="cloud-source";
-  el.innerHTML='<div class="cloud-source-head"><div><strong>'+esc(s.title||s.url)+'</strong><small>'+esc(s.url)+'</small></div><span class="cloud-pill">'+(s.active?"監控中":"已暫停")+'</span></div><small>最近同步：'+esc(date(s.last_fetched_at))+' · 每 '+s.poll_interval_minutes+' 分鐘檢查</small>'+
+  el.innerHTML='<div class="cloud-source-head"><div><strong>'+esc(s.title||s.url)+'</strong><small>'+esc(s.url)+'</small></div><span class="cloud-pill">'+state+'</span></div><small>最近同步：'+esc(date(s.last_fetched_at))+' · 每 '+s.poll_interval_minutes+' 分鐘檢查 · 狀態：'+esc(s.last_status||"尚無紀錄")+'</small>'+
    (s.last_error?'<p class="cloud-error">'+esc(s.last_error)+'</p>':'')+
+   (isStale?'<p class="cloud-error">此來源超過預期更新時間，請檢查排程或來源可用性。</p>':'')+
    '<div class="cloud-actions"><button type="button" data-act="sync" data-id="'+s.id+'">立即同步</button><button type="button" data-act="toggle" data-id="'+s.id+'" data-active="'+(!s.active)+'">'+(s.active?"暫停":"啟用")+'</button><button type="button" class="danger" data-act="delete" data-id="'+s.id+'">移除</button></div>';
   host.append(el);
  }
+ const summary=$("cloudHealthSummary");
+ if(summary)summary.textContent='來源健康檢查：'+healthy+' 正常 · '+stale+' 更新逾期 · '+failed+' 異常 · '+paused+' 已暫停（逾期門檻為設定頻率的 3 倍，至少 30 分鐘）';
 }
 function docs(items,hostId="cloudDocuments",canShare=false){
  const host=$(hostId);host.replaceChildren();
