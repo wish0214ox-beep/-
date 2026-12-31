@@ -36,6 +36,26 @@ function docs(items,hostId="cloudDocuments"){
   host.append(el);
  }
 }
+const starterFeeds=[
+ {name:"BBC 中文（繁體）",url:"https://feeds.bbci.co.uk/zhongwen/trad/rss.xml"},
+ {name:"BBC 國際新聞",url:"https://feeds.bbci.co.uk/news/world/rss.xml"},
+ {name:"OpenAI 官方消息",url:"https://openai.com/news/rss.xml"},
+ {name:"Google DeepMind",url:"https://deepmind.google/blog/rss.xml"},
+ {name:"Hugging Face 技術部落格",url:"https://huggingface.co/blog/feed.xml"},
+ {name:"arXiv 人工智慧研究",url:"https://rss.arxiv.org/rss/cs.AI"},
+ {name:"GitHub 官方部落格",url:"https://github.blog/feed/"},
+ {name:"NASA 太空新聞",url:"https://www.nasa.gov/news-release/feed/"}
+];
+async function addStarterFeeds(){
+ let added=0,skipped=0,failed=[];
+ for(const feed of starterFeeds){
+  try{await api("add_source",{url:feed.url,source_type:"rss",poll_interval_minutes:15,defer_sync:true});added++;}
+  catch(err){if(String(err.message||err).includes("已經加入過"))skipped++;else failed.push(feed.name+": "+String(err.message||err));}
+ }
+ await refresh();
+ status("推薦來源加入完成：新增 "+added+" 個、已存在 "+skipped+" 個。排程將於下一輪開始收集。"+(failed.length?" 失敗 "+failed.length+" 個。":""));
+ if(failed.length)console.warn("Starter feed errors",failed);
+}
 async function refresh(){
  const [s,d]=await Promise.all([api("list_sources"),api("list_documents")]);
  sources(s.sources||[]);docs(d.documents||[]);
@@ -66,6 +86,7 @@ async function init(){
   $("cloudSourceUrl").value="";status(d.sync?.status==="success"?"來源已加入並完成首次同步。":"來源已加入；首次同步有錯誤，請查看來源狀態。");await refresh();
  },"正在驗證來源並執行首次同步…");};
  $("cloudRefresh").onclick=()=>busyRun(refresh,"正在重新整理…");
+ $("cloudAddStarters").onclick=()=>busyRun(addStarterFeeds,"正在加入推薦來源…");
  $("cloudSyncAll").onclick=()=>busyRun(async()=>{const d=await api("sync_all");status("同步完成，處理 "+d.processed+" 個來源。");await refresh();},"正在同步全部來源…");
  $("cloudSearchForm").onsubmit=e=>{e.preventDefault();busyRun(async()=>{
   const d=await api("search",{query:$("cloudSearchQuery").value,limit:15});docs(d.results||[],"cloudSearchResults");status("搜尋完成，找到 "+(d.results||[]).length+" 筆資料。");
