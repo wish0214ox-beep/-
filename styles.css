@@ -149,3 +149,11 @@ main > section.utility-view:not([hidden]):not([aria-hidden="true"]){
 .cloud-document p{font-size:10px;line-height:1.55;color:#c0ccde;margin:7px 0;overflow-wrap:anywhere}.cloud-document a{font-size:10px;color:#aebcff;text-decoration:none}
 .local-knowledge-head{border-top:1px solid var(--line);padding-top:18px}
 @media(max-width:720px){.cloud-columns{grid-template-columns:1fr}.cloud-panel{padding:14px}.cloud-source-form{align-items:stretch;flex-direction:column}.cloud-source-form>*{width:100%}.cloud-toolbar{align-items:flex-start;flex-direction:column}}
+
+
+/* Public AI and community knowledge sharing */
+.public-knowledge-panel{margin:18px 0 24px;padding:20px;border:1px solid #69d9c455;border-radius:15px;background:linear-gradient(145deg,#132b2b,#111a28)}
+.public-knowledge-panel h3{font-size:17px;margin:6px 0}.public-knowledge-panel>p{font-size:11px;line-height:1.65;color:var(--muted)}
+.cloud-doc-meta{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:7px}
+.cloud-tag{font-size:9px;color:#b8c8ff;background:#9eacff18;border:1px solid #9eacff33;border-radius:20px;padding:3px 7px}
+.cloud-document .cloud-actions button[data-doc-visibility]{color:#9de6d7;border-color:#69d9c455}
