@@ -192,6 +192,12 @@ async function action(name:string,p:any,owner:string|null){
     p_subject:s.owner_id,p_bucket:"sync",p_limit:6,p_window_seconds:600
    });
    if(limitError||allowed!==true){
+    // Defer skipped sources so a rate-limited owner does not permanently starve later feeds.
+    await db.from("knowledge_sources").update({
+     next_fetch_at:new Date(Date.now()+(limitError?5:10)*60000).toISOString(),
+     last_status:"pending",
+     last_error:limitError?"rate limit check unavailable":"owner sync rate limit reached"
+    }).eq("id",s.id);
     results.push({source_id:s.id,status:"skipped",error:limitError?"rate limit check unavailable":"owner sync rate limit reached"});
     continue;
    }
