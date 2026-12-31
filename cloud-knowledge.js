@@ -32,7 +32,7 @@ function docs(items,hostId="cloudDocuments"){
  if(!items.length){host.innerHTML='<p class="hint">目前沒有資料。加入來源後便會開始收集。</p>';return;}
  for(const d of items){
   const el=document.createElement("article");el.className="cloud-document";
-  el.innerHTML='<strong>'+esc(d.title||"未命名")+'</strong><p>'+esc((d.excerpt||"").slice(0,420))+'</p><a href="'+esc(d.url)+'" target="_blank" rel="noopener noreferrer">查看原始來源 ↗</a><small>'+esc(date(d.fetched_at))+'</small>';
+  el.innerHTML='<div class="cloud-doc-meta"><span class="cloud-pill">'+esc(d.metadata?.category||"待分類")+'</span>'+(d.metadata?.tags||[]).map(t=>'<span class="cloud-tag">'+esc(t)+'</span>').join("")+'</div><strong>'+esc(d.title||"未命名")+'</strong><p class="cloud-summary">'+esc(d.metadata?.summary||d.excerpt||"").slice(0,420)+'</p><a href="'+esc(d.url)+'" target="_blank" rel="noopener noreferrer">查看原始來源 ↗</a><small>'+esc(date(d.fetched_at))+'</small>';
   host.append(el);
  }
 }
