@@ -38,7 +38,7 @@ async function loadImageData(imageId){
 let toastTimer=null,busy=false,pendingImages=[],recognition=null,db=loadDB();
 
 function freshDB(){
- return {settings:{aiName:"MyAI",systemPrompt:defaultSystem,activeProfileId:"",compareProfileId:""},profiles:[],chats:[],activeId:"",memories:[],documents:[]};
+ return {settings:{aiName:"微醺",systemPrompt:defaultSystem,activeProfileId:"",compareProfileId:""},profiles:[],chats:[],activeId:"",memories:[],documents:[]};
 }
 function loadDB(){
  let raw=null;
@@ -56,7 +56,7 @@ function loadDB(){
  try{old=JSON.parse(localStorage.getItem(OLD)||"{}");}catch{}
  const d=freshDB();
  if(old.settings){
-  d.settings.aiName=old.settings.aiName||old.settings.name||"MyAI";
+  d.settings.aiName=old.settings.aiName||old.settings.name||"微醺";
   d.settings.systemPrompt=old.settings.systemPrompt||old.settings.system||defaultSystem;
   if(old.settings.api){
    const p={id:uid(),name:"原有模型",apiBase:old.settings.api,modelId:old.settings.model||"local-model"};
@@ -123,7 +123,7 @@ function appendMessage(parent,m,index){
  const avatar=document.createElement("div");avatar.className="avatar";avatar.textContent=m.role==="user"?"你":"M";
  const body=document.createElement("div");body.className="message-body";
  const meta=document.createElement("div");meta.className="message-meta";
- meta.textContent=(m.role==="user"?"你":(m.modelName||db.settings.aiName||"MyAI"))+" · "+formatDate(m.time);
+ meta.textContent=(m.role==="user"?"你":(m.modelName||db.settings.aiName||"微醺"))+" · "+formatDate(m.time);
  const bubble=document.createElement("div");bubble.className="bubble";
  renderLinkText(bubble,m.content||"");
  body.append(meta,bubble);
@@ -208,7 +208,7 @@ function showView(name){
 function closeSidebar(){$("sidebar").classList.remove("open");$("mobileScrim").hidden=true;}
 function setBusy(on){busy=on;$("sendButton").disabled=on;$("thinking").hidden=!on;}
 function populateSettings(){
- $("aiName").value=db.settings.aiName||"MyAI";
+ $("aiName").value=db.settings.aiName||"微醺";
  $("systemPrompt").value=db.settings.systemPrompt||defaultSystem;
  $("searchKey").value=sessionStorage.getItem("myai.searchKey")||"";
  const select=$("profileSelect");select.replaceChildren();
@@ -272,11 +272,11 @@ function deleteProfile(){
 }
 function saveAppSettings(){
  if(normalizeBase($("apiBase").value))saveProfile();
- db.settings.aiName=$("aiName").value.trim()||"MyAI";
+ db.settings.aiName=$("aiName").value.trim()||"微醺";
  db.settings.systemPrompt=$("systemPrompt").value.trim()||defaultSystem;
  db.settings.compareProfileId=$("compareProfile").value||"";
  const sk=$("searchKey").value.trim();if(sk)sessionStorage.setItem("myai.searchKey",sk);else sessionStorage.removeItem("myai.searchKey");
- saveDB();$("settingsModal").hidden=true;renderAll();toast("MyAI 設定已儲存");
+ saveDB();$("settingsModal").hidden=true;renderAll();toast("微醺設定已儲存");
 }
 function tokenize(text){return String(text||"").toLowerCase().split(/[^\p{L}\p{N}_]+/u).filter(t=>t.length>1).slice(0,80);}
 function scoreText(text,terms){
