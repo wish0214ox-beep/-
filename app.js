@@ -1,1 +1,520 @@
-(()=>{"use strict";const $=id=>document.getElementById(id),K="myai.v1";let db;try{db=JSON.parse(localStorage.getItem(K)||"{}")}catch{db={}}db={settings:db.settings||{name:"MyAI",api:"",model:"",system:"你是一位可靠、有條理的繁體中文助理。不確定時坦白說明。"},chats:db.chats||[],active:db.active||"",memories:db.memories||[],files:db.files||[]};const modes={general:"一般助理模式。",study:"教練模式：解釋概念、舉例並出練習。",coding:"資深工程師模式：給出可執行程式碼、檔案位置、測試和錯誤處理。",creative:"創意模式：提出有差異化且可行的方案。",research:"研究模式：區分事實、推論與不確定性。"};let busy=false;const save=()=>{try{localStorage.setItem(K,JSON.stringify(db))}catch{toast("儲存空間不足，請移除文件或匯出資料")}},toast=t=>{ $("toast").textContent=t;$("toast").hidden=false;setTimeout(()=>$("toast").hidden=true,2600)},active=()=>db.chats.find(c=>c.id===db.active),id=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);function fresh(){let c={id:id(),title:"新對話",messages:[]};db.chats.unshift(c);db.active=c.id;save();render()}function render(){let c=active();$("welcome").hidden=!!(c&&c.messages.length);$("messages").replaceChildren();(c?.messages||[]).forEach(m=>{let row=document.createElement("div");row.className="message "+m.role;let av=document.createElement("b");av.className="avatar";av.textContent=m.role==="user"?"你":"M";let wrap=document.createElement("div"),bubble=document.createElement("div");bubble.className="bubble";bubble.textContent=m.content;wrap.append(bubble);if(m.role==="assistant"){let actions=document.createElement("div");actions.className="message-actions";for(let [label,fn] of [["複製",()=>navigator.clipboard?.writeText(m.content).then(()=>toast("已複製"))],["朗讀",()=>speak(m.content)]]){let b=document.createElement("button");b.textContent=label;b.onclick=fn;actions.append(b)}wrap.append(actions)}row.append(av,wrap);$("messages").append(row)});$("history").replaceChildren();db.chats.forEach(ch=>{let b=document.createElement("button");b.textContent=ch.title;b.onclick=()=>{db.active=ch.id;save();render()};$("history").append(b)});$("memoryList").replaceChildren();db.memories.forEach((m,i)=>item($("memoryList"),m,()=>{db.memories.splice(i,1);save();render()}));$("fileList").replaceChildren();db.files.forEach((f,i)=>item($("fileList"),f.name+" · "+f.text.length+" 字元",()=>{db.files.splice(i,1);save();render()}));$("chips").textContent=[db.memories.length?db.memories.length+" 則記憶":"",db.files.length?db.files.length+" 份文件":""].filter(Boolean).join(" · ")}function item(parent,text,del){let d=document.createElement("div");d.className="item";let s=document.createElement("span");s.textContent=text;let b=document.createElement("button");b.textContent="刪除";b.onclick=del;d.append(s,b);parent.append(d)}function panel(name){["chat","memory","files"].forEach(v=>$(v).hidden=v!==name);$("heading").textContent={chat:"AI 對話",memory:"個人記憶",files:"知識文件"}[name];document.querySelectorAll("[data-view]").forEach(b=>b.classList.toggle("selected",b.dataset.view===name));$("sidebar").classList.remove("open")}function openSettings(){$("aiName").value=db.settings.name;$("api").value=db.settings.api;$("model").value=db.settings.model;$("system").value=db.settings.system;$("key").value=sessionStorage.getItem("myai.key")||"";$("feedback").textContent="API Key 只存於目前分頁；不要把私人金鑰提交至 GitHub。";$("modal").hidden=false}const base=()=>$("api").value.trim().replace(/\/+$/,""),headers=()=>({"Content-Type":"application/json",...(sessionStorage.getItem("myai.key")?{Authorization:"Bearer "+sessionStorage.getItem("myai.key")}:{})});async function test(){try{let r=await fetch(base()+"/models",{headers:headers(),signal:AbortSignal.timeout(12000)});if(!r.ok)throw Error("HTTP "+r.status);let d=await r.json(),names=(d.data||[]).map(x=>x.id);if(names.length&&!$("model").value)$("model").value=names[0];$("feedback").textContent="連線成功："+names.join("、")}catch(e){$("feedback").textContent="連線失敗："+e.message+"。請檢查 API、CORS、HTTPS 與本機網路權限。"}}async function send(text){if(busy||!text.trim())return;if(!db.settings.api){openSettings();toast("請先設定模型 API");return}if(!active())fresh();let c=active();c.messages.push({role:"user",content:text});if(c.messages.filter(m=>m.role==="user").length===1)c.title=text.slice(0,28);save();render();busy=true;$("thinking").hidden=false;try{let knowledge=db.files.map(f=>"【"+f.name+"】\n"+f.text.slice(0,10000)).join("\n\n"),system=db.settings.system+"\n"+(modes[$("mode").value]||"")+(db.memories.length?"\n使用者記憶：\n"+db.memories.join("\n"):"")+(knowledge?"\n參考文件：\n"+knowledge:"");let r=await fetch(db.settings.api.replace(/\/+$/,"")+"/chat/completions",{method:"POST",headers:headers(),body:JSON.stringify({model:db.settings.model||"local-model",messages:[{role:"system",content:system},...c.messages],temperature:.7,stream:false}),signal:AbortSignal.timeout(180000)});if(!r.ok)throw Error("HTTP "+r.status+" "+(await r.text()).slice(0,180));let d=await r.json(),answer=d.choices?.[0]?.message?.content;if(!answer)throw Error("模型沒有回傳文字");c.messages.push({role:"assistant",content:String(answer)});$("dot").style.background="#69d9c4";$("status").textContent="模型已連線"}catch(e){c.messages.push({role:"assistant",content:"連線失敗："+e.message+"\n請確認模型伺服器、API 網址、CORS 與瀏覽器本機網路權限。問題已保留在對話中。"});$("dot").style.background="#d7a65c";$("status").textContent="尚未連線"}finally{busy=false;$("thinking").hidden=true;save();render()}}function speak(t){if(!("speechSynthesis"in window))return toast("瀏覽器不支援語音朗讀");speechSynthesis.cancel();let u=new SpeechSynthesisUtterance(t);u.lang="zh-TW";speechSynthesis.speak(u)}async function importFiles(files){for(let f of files){if(f.size>100000){toast(f.name+" 超過 100 KB");continue}db.files.push({name:f.name,text:(await f.text()).slice(0,20000)})}save();render();toast("文件已匯入")}$("newChat").onclick=fresh;document.querySelectorAll("[data-view]").forEach(b=>b.onclick=()=>panel(b.dataset.view));$("settings").onclick=$("settingsSide").onclick=openSettings;$("closeSettings").onclick=()=>$("modal").hidden=true;$("test").onclick=test;$("save").onclick=()=>{db.settings={name:$("aiName").value.trim()||"MyAI",api:base(),model:$("model").value.trim(),system:$("system").value.trim()};if($("key").value)sessionStorage.setItem("myai.key",$("key").value);else sessionStorage.removeItem("myai.key");save();$("modal").hidden=true;toast("設定已儲存")};$("composer").onsubmit=e=>{e.preventDefault();let t=$("prompt").value;$("prompt").value="";send(t)};document.querySelectorAll("[data-prompt]").forEach(b=>b.onclick=()=>{$("prompt").value=b.dataset.prompt;$("prompt").focus()});$("memoryForm").onsubmit=e=>{e.preventDefault();let t=$("memoryText").value.trim();if(t){db.memories.push(t);$("memoryText").value="";save();render()}};$("upload").onchange=e=>importFiles(e.target.files);$("knowledgeUpload").onchange=e=>importFiles(e.target.files);$("voice").onclick=()=>{let R=window.SpeechRecognition||window.webkitSpeechRecognition;if(!R)return toast("瀏覽器不支援語音輸入");let r=new R();r.lang="zh-TW";r.onresult=e=>$("prompt").value+=" "+e.results[0][0].transcript;r.onerror=()=>toast("語音辨識失敗");r.start()};$("menu").onclick=()=>$("sidebar").classList.add("open");$("closeMenu").onclick=()=>$("sidebar").classList.remove("open");if(!db.chats.length)fresh();else{if(!active())db.active=db.chats[0].id;render()}if("serviceWorker"in navigator&&location.protocol.startsWith("http"))addEventListener("load",()=>navigator.serviceWorker.register("./sw.js").catch(()=>{}));})();
+(()=>{"use strict";
+const $=id=>document.getElementById(id), STORAGE="myai.v2", OLD="myai.v1";
+const defaultSystem="你是一位可靠、清楚、有條理的繁體中文個人助理。先理解使用者目標，再提供實用答案；不確定時坦白說明，不要捏造資料。";
+const modePrompts={
+ general:"一般助理模式：先理解目標，直接提供清楚且可執行的答案。",
+ study:"學習教練模式：先解釋概念，再舉例，最後提供練習題；依使用者程度調整難度。",
+ coding:"資深程式工程師模式：提供可執行程式碼、檔案位置、安裝方式、錯誤處理與測試步驟；避免只給片段而缺少使用說明。",
+ creative:"創意協作模式：提出有差異化的方向，說明特色、受眾與落地方法。",
+ research:"研究助理模式：區分可查證事實、推論與未知；引用提供的來源，不得捏造連結或研究結果。"
+};
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
+let toastTimer=null,busy=false,pendingImages=[],recognition=null,db=loadDB();
+
+function freshDB(){
+ return {settings:{aiName:"MyAI",systemPrompt:defaultSystem,activeProfileId:"",compareProfileId:""},profiles:[],chats:[],activeId:"",memories:[],documents:[]};
+}
+function loadDB(){
+ let raw=null;
+ try{raw=JSON.parse(localStorage.getItem(STORAGE)||"null");}catch{}
+ if(raw&&typeof raw==="object"){
+  const d={...freshDB(),...raw};
+  d.settings={...freshDB().settings,...(raw.settings||{})};
+  d.profiles=Array.isArray(raw.profiles)?raw.profiles:[];
+  d.chats=Array.isArray(raw.chats)?raw.chats:[];
+  d.memories=Array.isArray(raw.memories)?raw.memories:[];
+  d.documents=Array.isArray(raw.documents)?raw.documents:[];
+  return d;
+ }
+ let old={};
+ try{old=JSON.parse(localStorage.getItem(OLD)||"{}");}catch{}
+ const d=freshDB();
+ if(old.settings){
+  d.settings.aiName=old.settings.aiName||old.settings.name||"MyAI";
+  d.settings.systemPrompt=old.settings.systemPrompt||old.settings.system||defaultSystem;
+  if(old.settings.api){
+   const p={id:uid(),name:"原有模型",apiBase:old.settings.api,modelId:old.settings.model||"local-model"};
+   d.profiles.push(p);d.settings.activeProfileId=p.id;
+  }
+ }
+ d.chats=Array.isArray(old.conversations)?old.conversations.map(c=>({id:c.id||uid(),title:c.title||"匯入的對話",updatedAt:c.updatedAt||Date.now(),messages:(c.messages||[]).map(m=>({role:m.role,content:String(m.content||""),time:m.time||Date.now(),modelName:m.modelName||""}))})):Array.isArray(old.chats)?old.chats:[];
+ d.activeId=old.activeId||"";
+ d.memories=Array.isArray(old.memories)?old.memories:[];
+ d.documents=Array.isArray(old.documents)?old.documents.map(f=>({id:f.id||uid(),name:f.name||"匯入文件",text:String(f.text||"")})):Array.isArray(old.files)?old.files.map(f=>({id:uid(),name:f.name||"舊文件",text:String(f.text||"")})):[];
+ return d;
+}
+function saveDB(){
+ try{localStorage.setItem(STORAGE,JSON.stringify(db));return true;}
+ catch(e){toast("本機儲存空間不足。請匯出備份、刪除大型文件或減少對話。");return false;}
+}
+function toast(message){
+ const el=$("toast");el.textContent=message;el.hidden=false;clearTimeout(toastTimer);toastTimer=setTimeout(()=>el.hidden=true,3000);
+}
+function activeChat(){return db.chats.find(c=>c.id===db.activeId);}
+function currentProfile(){return db.profiles.find(p=>p.id===db.settings.activeProfileId)||db.profiles[0]||null;}
+function profileKey(id){return "myai.apiKey."+id;}
+function apiHeaders(profile){
+ const key=sessionStorage.getItem(profileKey(profile.id));
+ return {"Content-Type":"application/json",...(key?{Authorization:"Bearer "+key}:{})};
+}
+function esc(s){return String(s??"");}
+function formatDate(t){try{return new Date(t||Date.now()).toLocaleString("zh-TW",{month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit"});}catch{return "";}}
+function downloadBlob(blob,name){
+ const u=URL.createObjectURL(blob),a=document.createElement("a");a.href=u;a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),1500);
+}
+function saveTextFile(text,name,type){downloadBlob(new Blob([text],{type:type||"text/plain;charset=utf-8"}),name);}
+function safeFilename(name){return String(name||"file").replace(/[^a-z0-9._-]+/gi,"_").slice(0,80)||"file";}
+function updateConnection(ok,detail){
+ $("connectionDot").classList.toggle("online",!!ok);
+ $("connectionStatus").textContent=ok?"模型可連線":"尚未連線";
+ $("modelStatus").textContent=detail||((currentProfile()||{}).name||"設定模型 API");
+}
+function ensureChat(){
+ if(!activeChat()){
+  const c={id:uid(),title:"新對話",updatedAt:Date.now(),messages:[]};
+  db.chats.unshift(c);db.activeId=c.id;saveDB();
+ }
+ return activeChat();
+}
+function newChat(){
+ const c={id:uid(),title:"新對話",updatedAt:Date.now(),messages:[]};
+ db.chats.unshift(c);db.activeId=c.id;saveDB();renderAll();
+}
+function renderLinkText(parent,text){
+ const raw=String(text||"");
+ const re=/(https?:\/\/[^\s<>"'）)】]+)/g;let last=0,m;
+ while((m=re.exec(raw))){
+  if(m.index>last)parent.append(document.createTextNode(raw.slice(last,m.index)));
+  const a=document.createElement("a");a.href=m[0].replace(/[.,;!?]+$/,"");a.textContent=a.href;a.target="_blank";a.rel="noopener noreferrer";
+  parent.append(a);
+  const trailing=m[0].slice(a.href.length);if(trailing)parent.append(document.createTextNode(trailing));
+  last=re.lastIndex;
+ }
+ if(last<raw.length)parent.append(document.createTextNode(raw.slice(last)));
+}
+function appendMessage(parent,m,index){
+ const row=document.createElement("article");row.className="message "+(m.role==="user"?"user":"assistant");
+ const avatar=document.createElement("div");avatar.className="avatar";avatar.textContent=m.role==="user"?"你":"M";
+ const body=document.createElement("div");body.className="message-body";
+ const meta=document.createElement("div");meta.className="message-meta";
+ meta.textContent=(m.role==="user"?"你":(m.modelName||db.settings.aiName||"MyAI"))+" · "+formatDate(m.time);
+ const bubble=document.createElement("div");bubble.className="bubble";
+ renderLinkText(bubble,m.content||"");
+ body.append(meta,bubble);
+ if(m.attachmentNames&&m.attachmentNames.length){
+  const small=document.createElement("div");small.className="message-meta";small.textContent="附件："+m.attachmentNames.join("、");body.append(small);
+ }
+ if(m.role==="assistant"){
+  const actions=document.createElement("div");actions.className="message-actions";
+  const copy=document.createElement("button");copy.textContent="複製";copy.onclick=()=>copyText(m.content||"");
+  const speak=document.createElement("button");speak.textContent="朗讀";speak.onclick=()=>speakText(m.content||"");
+  const remember=document.createElement("button");remember.textContent="存為記憶";remember.onclick=()=>addMemory((m.content||"").slice(0,500));
+  actions.append(copy,speak,remember);body.append(actions);
+ }
+ row.append(avatar,body);parent.append(row);
+}
+function renderChat(){
+ const c=activeChat();$("welcome").hidden=!!(c&&c.messages.length);
+ $("messages").replaceChildren();
+ if(c)c.messages.forEach((m,i)=>appendMessage($("messages"),m,i));
+ $("thread").scrollTop=$("thread").scrollHeight;
+ $("history").replaceChildren();
+ db.chats.slice(0,100).forEach(ch=>{
+  const b=document.createElement("button");b.textContent=ch.title||"新對話";b.className=ch.id===db.activeId?"active":"";
+  b.title=ch.title;b.onclick=()=>{db.activeId=ch.id;saveDB();renderChat();closeSidebar();};
+  $("history").append(b);
+ });
+ renderContextChips();renderModelSelect();
+}
+function renderContextChips(){
+ const box=$("contextChips");box.replaceChildren();
+ if(db.memories.length){const s=document.createElement("span");s.textContent="✧ "+db.memories.length+" 則個人記憶";box.append(s);}
+ if(db.documents.length){const s=document.createElement("span");s.textContent="▤ "+db.documents.length+" 份知識文件";box.append(s);}
+ if(pendingImages.length){const s=document.createElement("span");s.textContent="▧ "+pendingImages.length+" 張待傳圖片";box.append(s);}
+}
+function renderImagePreview(){
+ const box=$("imagePreview");box.replaceChildren();
+ pendingImages.forEach((img,i)=>{
+  const item=document.createElement("div");item.className="preview-item";
+  const image=document.createElement("img");image.src=img.dataUrl;image.alt=img.name;
+  const del=document.createElement("button");del.textContent="×";del.title="移除圖片";del.onclick=()=>{pendingImages.splice(i,1);renderImagePreview();renderContextChips();};
+  item.append(image,del);box.append(item);
+ });
+}
+function renderMemories(){
+ const list=$("memoryList");list.replaceChildren();
+ if(!db.memories.length){const p=document.createElement("p");p.className="hint";p.textContent="目前沒有個人記憶。新增常用偏好、目標或長期背景，MyAI 會在對話中挑選相關內容。";list.append(p);return;}
+ db.memories.forEach((m,i)=>{
+  const card=document.createElement("div");card.className="item";
+  const p=document.createElement("p");p.textContent=m.text||m;
+  const meta=document.createElement("small");meta.textContent=m.createdAt?formatDate(m.createdAt):"已保存";
+  const wrap=document.createElement("div");wrap.append(p,meta);
+  const edit=document.createElement("button");edit.textContent="編輯";edit.onclick=()=>{const val=prompt("編輯這則記憶",p.textContent);if(val&&val.trim()){db.memories[i]={text:val.trim(),createdAt:Date.now()};saveDB();renderMemories();renderContextChips();}};
+  const del=document.createElement("button");del.textContent="刪除";del.onclick=()=>{db.memories.splice(i,1);saveDB();renderMemories();renderContextChips();};
+  card.append(wrap,edit,del);list.append(card);
+ });
+}
+function renderDocuments(){
+ const list=$("fileList");list.replaceChildren();
+ if(!db.documents.length){const p=document.createElement("p");p.className="hint";p.textContent="尚未匯入文件。上傳文字、PDF 或 Word 文件即可建立本機知識庫。";list.append(p);return;}
+ db.documents.forEach((doc,i)=>{
+  const card=document.createElement("div");card.className="item";
+  const wrap=document.createElement("div");const p=document.createElement("p");p.textContent=doc.name;
+  const meta=document.createElement("small");meta.textContent=(doc.text||"").length.toLocaleString()+" 字元 · "+formatDate(doc.createdAt);
+  wrap.append(p,meta);
+  const del=document.createElement("button");del.textContent="移除";del.onclick=()=>{db.documents.splice(i,1);saveDB();renderDocuments();renderContextChips();};
+  card.append(wrap,del);list.append(card);
+ });
+}
+function renderModelSelect(){
+ const active=$("activeModel"),old=active.value;active.replaceChildren();
+ if(!db.profiles.length){const o=document.createElement("option");o.value="";o.textContent="尚未設定模型";active.append(o);return;}
+ db.profiles.forEach(p=>{const o=document.createElement("option");o.value=p.id;o.textContent=p.name+" · "+p.modelId;active.append(o);});
+ active.value=db.settings.activeProfileId||old||db.profiles[0].id;
+}
+function renderAll(){renderChat();renderMemories();renderDocuments();}
+function showView(name){
+ ["chat","memory","knowledge"].forEach(v=>$(v).hidden=v!==name);
+ $("heading").textContent={chat:"AI 對話",memory:"個人記憶",knowledge:"知識文件"}[name]||"AI 對話";
+ document.querySelectorAll("[data-view]").forEach(b=>b.classList.toggle("selected",b.dataset.view===name));
+ closeSidebar();
+}
+function closeSidebar(){$("sidebar").classList.remove("open");$("mobileScrim").hidden=true;}
+function setBusy(on){busy=on;$("sendButton").disabled=on;$("thinking").hidden=!on;}
+function populateSettings(){
+ $("aiName").value=db.settings.aiName||"MyAI";
+ $("systemPrompt").value=db.settings.systemPrompt||defaultSystem;
+ $("searchKey").value=sessionStorage.getItem("myai.searchKey")||"";
+ const select=$("profileSelect");select.replaceChildren();
+ db.profiles.forEach(p=>{const o=document.createElement("option");o.value=p.id;o.textContent=p.name;select.append(o);});
+ if(db.profiles.length){select.value=db.settings.activeProfileId||db.profiles[0].id;loadProfileFields(select.value);}
+ else{select.value="";$("profileName").value="";$("apiBase").value="";$("modelId").value="";$("apiKey").value="";}
+ populateCompareSelect();
+ $("settingsFeedback").textContent="API Key 只保存在目前分頁，不會匯出或寫進 GitHub。模型與搜尋請求會送到你指定的外部服務。";
+}
+function loadProfileFields(profileId){
+ const p=db.profiles.find(x=>x.id===profileId);
+ $("profileName").value=p?p.name:"";$("apiBase").value=p?p.apiBase:"";$("modelId").value=p?p.modelId:"";
+ $("apiKey").value=p?(sessionStorage.getItem(profileKey(p.id))||""):"";
+}
+function populateCompareSelect(){
+ const sel=$("compareProfile"),keep=db.settings.compareProfileId||"";sel.replaceChildren();
+ const none=document.createElement("option");none.value="";none.textContent="不使用第二模型";sel.append(none);
+ db.profiles.forEach(p=>{const o=document.createElement("option");o.value=p.id;o.textContent=p.name;sel.append(o);});
+ sel.value=keep;
+}
+function openSettings(){populateSettings();$("settingsModal").hidden=false;}
+function normalizeBase(v){return String(v||"").trim().replace(/\/+$/,"");}
+async function testConnection(){
+ const base=normalizeBase($("apiBase").value);
+ if(!base){$("settingsFeedback").textContent="請先填入 API 網址。";return;}
+ $("testConnection").disabled=true;$("settingsFeedback").textContent="正在測試模型 /models 端點…";
+ try{
+  const tempId=$("profileSelect").value||"test",key=$("apiKey").value.trim();
+  const headers={"Content-Type":"application/json"};if(key)headers.Authorization="Bearer "+key;
+  const response=await fetch(base+"/models",{headers,signal:AbortSignal.timeout(15000)});
+  if(!response.ok)throw new Error("HTTP "+response.status+" "+(await response.text()).slice(0,180));
+  const data=await response.json(),ids=(data.data||[]).map(m=>m.id).filter(Boolean);
+  if(ids.length&&!$("modelId").value.trim())$("modelId").value=ids[0];
+  $("settingsFeedback").textContent="連線成功。可用模型："+(ids.join("、")||"伺服器已回應；請手動填入模型 ID。");
+ }catch(e){$("settingsFeedback").textContent="連線失敗："+e.message+"。請檢查網址、伺服器狀態、CORS，以及 HTTPS 網頁存取本機 HTTP 服務的限制。";}
+ finally{$("testConnection").disabled=false;}
+}
+function saveProfile(){
+ const name=$("profileName").value.trim()||"自訂模型",apiBase=normalizeBase($("apiBase").value),modelId=$("modelId").value.trim()||"local-model";
+ if(!apiBase){$("settingsFeedback").textContent="API 網址不能空白。";return;}
+ let profile=db.profiles.find(p=>p.id===$("profileSelect").value);
+ if(!profile){profile={id:uid()};db.profiles.push(profile);}
+ profile.name=name;profile.apiBase=apiBase;profile.modelId=modelId;
+ const key=$("apiKey").value.trim();if(key)sessionStorage.setItem(profileKey(profile.id),key);else sessionStorage.removeItem(profileKey(profile.id));
+ db.settings.activeProfileId=profile.id;db.settings.compareProfileId=$("compareProfile").value;
+ saveDB();populateSettings();renderModelSelect();updateConnection(false,name);
+ $("settingsFeedback").textContent="模型設定已儲存。金鑰只存在此分頁；重新開啟瀏覽器後需重填。";
+}
+function newProfile(){
+ $("profileSelect").value="";$("profileName").value="新模型";$("apiBase").value="";$("modelId").value="";$("apiKey").value="";
+ $("settingsFeedback").textContent="填入新模型資訊後按「儲存模型」。支援 OpenAI 相容 /v1/chat/completions 端點。";
+}
+function deleteProfile(){
+ const p=db.profiles.find(x=>x.id===$("profileSelect").value);
+ if(!p)return toast("沒有可刪除的模型");
+ if(!confirm("確定刪除模型設定「"+p.name+"」？"))return;
+ db.profiles=db.profiles.filter(x=>x.id!==p.id);sessionStorage.removeItem(profileKey(p.id));
+ if(db.settings.activeProfileId===p.id)db.settings.activeProfileId=db.profiles[0]?.id||"";
+ if(db.settings.compareProfileId===p.id)db.settings.compareProfileId="";
+ saveDB();populateSettings();renderModelSelect();updateConnection(false);
+}
+function saveAppSettings(){
+ db.settings.aiName=$("aiName").value.trim()||"MyAI";
+ db.settings.systemPrompt=$("systemPrompt").value.trim()||defaultSystem;
+ db.settings.compareProfileId=$("compareProfile").value||"";
+ const sk=$("searchKey").value.trim();if(sk)sessionStorage.setItem("myai.searchKey",sk);else sessionStorage.removeItem("myai.searchKey");
+ saveDB();$("settingsModal").hidden=true;renderAll();toast("MyAI 設定已儲存");
+}
+function tokenize(text){return String(text||"").toLowerCase().split(/[^\p{L}\p{N}_]+/u).filter(t=>t.length>1).slice(0,80);}
+function scoreText(text,terms){
+ const normalized=String(text||"").toLowerCase();let score=0;
+ for(const term of terms){if(normalized.includes(term))score+=1+Math.min(3,(normalized.split(term).length-1)*.25);}
+ return score;
+}
+function relevantMemories(query){
+ const terms=tokenize(query);
+ return db.memories.map(m=>({text:m.text||m,score:scoreText(m.text||m,terms)})).sort((a,b)=>b.score-a.score).slice(0,8).map(x=>x.text);
+}
+function retrieveDocuments(query){
+ const terms=tokenize(query);const chunks=[];
+ db.documents.forEach(doc=>{
+  const paras=String(doc.text||"").split(/\n{2,}|(?<=[。！？.!?])\s+/).map(x=>x.trim()).filter(Boolean);
+  paras.forEach((text,i)=>{const score=scoreText(text,terms);if(score>0)chunks.push({name:doc.name,index:i+1,text,score});});
+ });
+ chunks.sort((a,b)=>b.score-a.score);
+ return chunks.slice(0,7).map(c=>"【"+c.name+"｜段落 "+c.index+"】\n"+c.text).join("\n\n").slice(0,18000);
+}
+async function tavilySearch(query){
+ const key=sessionStorage.getItem("myai.searchKey");if(!key)return null;
+ const response=await fetch("https://api.tavily.com/search",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({api_key:key,query,search_depth:"basic",max_results:5,include_answer:true,include_raw_content:false}),signal:AbortSignal.timeout(20000)});
+ if(!response.ok)throw new Error("搜尋服務 HTTP "+response.status);
+ const data=await response.json();
+ return {answer:data.answer||"",results:(data.results||[]).slice(0,5).map(r=>({title:r.title||r.url,url:r.url,content:r.content||""}))};
+}
+function buildSystem(query,webData){
+ let prompt=(db.settings.systemPrompt||defaultSystem)+"\n\n"+(modePrompts[$("mode").value]||modePrompts.general);
+ const memories=relevantMemories(query);
+ if(memories.length)prompt+="\n\n與本次問題最相關的使用者記憶（僅供個人化，不得當成外部事實）：\n- "+memories.join("\n- ");
+ const documents=retrieveDocuments(query);
+ if(documents)prompt+="\n\n知識庫檢索片段（優先引用文件名稱；資料不足請明確說明）：\n"+documents;
+ if(webData){
+  prompt+="\n\n即時網路搜尋結果。只根據以下結果陳述，對應引用用 [1] 形式，回答最後列出來源網址；若來源彼此矛盾或內容不足，必須指出：\n";
+  if(webData.answer)prompt+="搜尋摘要："+webData.answer+"\n";
+  webData.results.forEach((r,i)=>{prompt+="["+ (i+1)+"] "+r.title+"\n網址："+r.url+"\n摘要："+r.content+"\n";});
+ }
+ return prompt;
+}
+async function readAsDataURL(file){
+ return new Promise((resolve,reject)=>{const r=new FileReader();r.onload=()=>resolve(String(r.result));r.onerror=()=>reject(new Error("讀取檔案失敗"));r.readAsDataURL(file);});
+}
+async function loadScript(url,globalName){
+ if(window[globalName])return window[globalName];
+ await new Promise((resolve,reject)=>{const s=document.createElement("script");s.src=url;s.onload=resolve;s.onerror=()=>reject(new Error("無法載入文件解析元件："+url));document.head.append(s);});
+ if(!window[globalName])throw new Error("文件解析元件未能啟動");
+ return window[globalName];
+}
+async function extractPdf(file){
+ const pdfjs=await import("https://cdnjs.cloudflare.com/ajax/libs/pdf.js/4.10.38/pdf.min.mjs");
+ pdfjs.GlobalWorkerOptions.workerSrc="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/4.10.38/pdf.worker.min.mjs";
+ const bytes=await file.arrayBuffer(),pdf=await pdfjs.getDocument({data:bytes}).promise,parts=[];
+ for(let n=1;n<=pdf.numPages;n++){
+  const page=await pdf.getPage(n),content=await page.getTextContent();
+  parts.push(content.items.map(x=>x.str||"").join(" "));
+  if(parts.join("\n").length>160000)break;
+ }
+ return parts.join("\n\n");
+}
+async function extractDocx(file){
+ const mammoth=await loadScript("https://cdn.jsdelivr.net/npm/mammoth@1.9.0/mammoth.browser.min.js","mammoth");
+ const result=await mammoth.extractRawText({arrayBuffer:await file.arrayBuffer()});return result.value||"";
+}
+async function importKnowledgeFiles(fileList){
+ const files=Array.from(fileList||[]);
+ for(const file of files){
+  const ext=(file.name.split(".").pop()||"").toLowerCase();
+  if(file.size>4*1024*1024){toast(file.name+" 超過 4 MB，已略過");continue;}
+  try{
+   let text="";
+   if(ext==="txt"||ext==="md"||ext==="markdown")text=await file.text();
+   else if(ext==="pdf")text=await extractPdf(file);
+   else if(ext==="docx")text=await extractDocx(file);
+   else{toast("不支援的文件格式："+file.name);continue;}
+   if(!text.trim()){toast(file.name+" 沒有可擷取的文字");continue;}
+   if(text.length>70000)text=text.slice(0,70000);
+   const currentSize=db.documents.reduce((n,d)=>n+(d.text||"").length,0);
+   if(currentSize+text.length>850000){toast("本機知識庫容量已接近上限，請移除部分文件");break;}
+   db.documents.push({id:uid(),name:file.name,text,createdAt:Date.now()});
+   saveDB();renderDocuments();renderContextChips();toast("已匯入："+file.name);
+  }catch(e){toast(file.name+" 匯入失敗："+e.message);}
+ }
+}
+async function handleAttachments(fileList){
+ for(const file of Array.from(fileList||[])){
+  if(file.type.startsWith("image/")){
+   if(file.size>5*1024*1024){toast(file.name+" 圖片超過 5 MB，已略過");continue;}
+   try{pendingImages.push({name:file.name,dataUrl:await readAsDataURL(file)});}catch(e){toast(e.message);}
+  }else await importKnowledgeFiles([file]);
+ }
+ renderImagePreview();renderContextChips();
+}
+function buildApiMessages(chat,query,images,webData,profile){
+ const recent=chat.messages.slice(-36).map(m=>({role:m.role==="assistant"?"assistant":"user",content:m.content}));
+ if(images&&images.length){
+  const last=recent[recent.length-1];const content=[{type:"text",text:query||"請分析附件圖片。"}];
+  images.forEach(img=>content.push({type:"image_url",image_url:{url:img.dataUrl}}));
+  last.content=content;
+ }
+ return [{role:"system",content:buildSystem(query,webData)},...recent];
+}
+async function callChat(profile,messages,stream,updateFn){
+ if(!profile||!profile.apiBase)throw new Error("尚未設定模型 API。");
+ const url=normalizeBase(profile.apiBase)+"/chat/completions";
+ const payload={model:profile.modelId||"local-model",messages,temperature:0.7,stream:!!stream};
+ const response=await fetch(url,{method:"POST",headers:apiHeaders(profile),body:JSON.stringify(payload),signal:AbortSignal.timeout(180000)});
+ if(!response.ok)throw new Error("模型 HTTP "+response.status+"："+(await response.text()).slice(0,250));
+ const type=response.headers.get("content-type")||"";
+ if(!stream||!type.includes("text/event-stream")){
+  const data=await response.json();const content=data.choices?.[0]?.message?.content;
+  if(Array.isArray(content))return content.map(x=>x.text||"").join("\n");
+  if(!content)throw new Error("模型沒有回傳文字內容");
+  return String(content);
+ }
+ const reader=response.body.getReader(),decoder=new TextDecoder();let buffer="",answer="",finished=false;
+ while(!finished){
+  const part=await reader.read();if(part.done)break;buffer+=decoder.decode(part.value,{stream:true});
+  const lines=buffer.split(/\r?\n/);buffer=lines.pop()||"";
+  for(const line of lines){
+   if(!line.startsWith("data:"))continue;
+   const raw=line.slice(5).trim();if(raw==="[DONE]"){finished=true;break;}
+   if(!raw)continue;
+   try{
+    const obj=JSON.parse(raw),delta=obj.choices?.[0]?.delta?.content;
+    if(typeof delta==="string"){answer+=delta;if(updateFn)updateFn(answer);}
+    else if(Array.isArray(delta)){const piece=delta.map(x=>x.text||"").join("");answer+=piece;if(updateFn)updateFn(answer);}
+   }catch{}
+  }
+ }
+ if(!answer)throw new Error("串流已結束，但模型沒有傳回文字。請確認 API 支援 OpenAI 相容串流。");
+ return answer;
+}
+async function sendMessage(text){
+ if(busy)return;
+ const images=pendingImages.slice();
+ if(!text.trim()&&!images.length)return;
+ const profile=currentProfile();
+ if(!profile){openSettings();toast("請先新增一個模型設定");return;}
+ const query=text.trim()||(images.length?"請分析這張圖片，描述重要細節並回答可能的問題。":"");
+ const chat=ensureChat();
+ const names=images.map(x=>x.name);
+ const userMessage={role:"user",content:query,attachmentNames:names,time:Date.now()};
+ chat.messages.push(userMessage);if(chat.messages.filter(m=>m.role==="user").length===1)chat.title=query.slice(0,30)||"圖片分析";
+ chat.updatedAt=Date.now();saveDB();
+ pendingImages=[];renderImagePreview();renderContextChips();$("prompt").value="";renderChat();setBusy(true);
+ let webData=null,searchWarning="";
+ try{
+  if($("webSearchToggle").checked){
+   const key=sessionStorage.getItem("myai.searchKey");
+   if(key){try{webData=await tavilySearch(query);}catch(e){searchWarning="（網路搜尋失敗："+e.message+"）";}}
+   else{
+    searchWarning="（尚未設定搜尋 API Key；以下回答不包含即時網路查證。可在設定加入 Tavily 金鑰，或手動使用搜尋入口。）";
+    const opened=window.open("https://duckduckgo.com/?q="+encodeURIComponent(query),"_blank","noopener");
+    if(!opened)searchWarning+=" 請允許瀏覽器開啟新分頁。";
+   }
+  }
+  let apiMessages=buildApiMessages(chat,query,images,webData,profile);
+  const assistant={role:"assistant",content:"",time:Date.now(),modelName:profile.name};
+  chat.messages.push(assistant);
+  const answer=await callChat(profile,apiMessages,true,value=>{assistant.content=value;const last=$("messages").lastElementChild;if(last){const b=last.querySelector(".bubble");if(b)b.textContent=value;}$("thread").scrollTop=$("thread").scrollHeight;});
+  assistant.content=answer+(searchWarning?"\n\n"+searchWarning:"");assistant.time=Date.now();
+  saveDB();renderChat();updateConnection(true,profile.name);
+  const secondId=db.settings.compareProfileId;
+  if(secondId&&secondId!==profile.id){
+   const second=db.profiles.find(p=>p.id===secondId);
+   if(second){
+    const secondMessage={role:"assistant",content:"第二模型正在交叉檢查…",time:Date.now(),modelName:second.name};
+    chat.messages.push(secondMessage);saveDB();renderChat();
+    try{
+     const secondMessages=buildApiMessages(chat,query,images,webData,second);
+     secondMessage.content=await callChat(second,secondMessages,false,null);
+     secondMessage.time=Date.now();
+    }catch(e){secondMessage.content="第二模型連線失敗："+e.message;}
+    saveDB();renderChat();
+   }
+  }
+ }catch(e){
+  const last=chat.messages[chat.messages.length-1];
+  if(last&&last.role==="assistant"&&!last.content)chat.messages.pop();
+  chat.messages.push({role:"assistant",content:"目前無法完成模型請求："+e.message+"\n\n請檢查模型伺服器、API 網址、模型 ID、CORS 及瀏覽器本機網路權限。你的問題仍保存在對話紀錄中。",time:Date.now(),modelName:db.settings.aiName});
+  saveDB();renderChat();updateConnection(false,profile.name);
+ }finally{setBusy(false);}
+}
+function addMemory(text){
+ const value=String(text||"").trim();if(!value)return;
+ db.memories.unshift({text:value.slice(0,1000),createdAt:Date.now()});
+ db.memories=db.memories.slice(0,200);saveDB();renderMemories();renderContextChips();toast("已保存到個人記憶");
+}
+function copyText(text){
+ if(navigator.clipboard?.writeText){navigator.clipboard.writeText(text).then(()=>toast("已複製")).catch(()=>toast("無法存取剪貼簿，請手動選取"));}
+ else toast("此瀏覽器不支援剪貼簿");
+}
+function speakText(text){
+ if(!("speechSynthesis"in window)){toast("此瀏覽器不支援語音朗讀");return;}
+ speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(String(text).slice(0,6000));u.lang="zh-TW";u.rate=1;speechSynthesis.speak(u);
+}
+function startVoiceInput(){
+ const Recognition=window.SpeechRecognition||window.webkitSpeechRecognition;
+ if(!Recognition){toast("此瀏覽器不支援語音輸入，請使用 Chrome 或手動輸入。");return;}
+ try{
+  if(recognition)recognition.abort();recognition=new Recognition();recognition.lang="zh-TW";recognition.interimResults=true;recognition.continuous=false;
+  recognition.onresult=e=>{let text="";for(let i=e.resultIndex;i<e.results.length;i++)text+=e.results[i][0].transcript;$("prompt").value=text;$("prompt").focus();};
+  recognition.onerror=e=>toast("語音辨識失敗："+(e.error||"請檢查麥克風權限"));
+  recognition.start();toast("正在聆聽…");
+ }catch(e){toast("無法啟動語音辨識："+e.message);}
+}
+function exportCurrentChat(){
+ const c=activeChat();if(!c){toast("目前沒有對話可匯出");return;}
+ saveTextFile(JSON.stringify(c,null,2),"myai-chat-"+safeFilename(c.title)+".json","application/json");
+}
+function exportBackup(){
+ const backup={format:"myai-backup-v2",exportedAt:new Date().toISOString(),settings:db.settings,profiles:db.profiles,chats:db.chats,memories:db.memories,documents:db.documents};
+ saveTextFile(JSON.stringify(backup,null,2),"myai-backup-"+new Date().toISOString().slice(0,10)+".json","application/json");
+}
+async function importBackup(file){
+ try{
+  if(file.size>15*1024*1024)throw new Error("備份檔超過 15 MB");
+  const obj=JSON.parse(await file.text());
+  if(!obj||!Array.isArray(obj.chats)||!Array.isArray(obj.memories)||!Array.isArray(obj.documents))throw new Error("備份格式不正確");
+  if(!confirm("匯入備份會合併對話、記憶和文件；同 ID 項目可能重複。是否繼續？"))return;
+  const knownChats=new Set(db.chats.map(x=>x.id)),knownMem=new Set(db.memories.map(x=>typeof x==="string"?x:x.text));
+  obj.chats.forEach(c=>{if(!knownChats.has(c.id))db.chats.push(c);});
+  obj.memories.forEach(m=>{const k=typeof m==="string"?m:m.text;if(!knownMem.has(k))db.memories.push(typeof m==="string"?{text:m,createdAt:Date.now()}:m);});
+  const knownDocs=new Set(db.documents.map(x=>x.name+"|"+(x.text||"").slice(0,80)));
+  obj.documents.forEach(d=>{const k=d.name+"|"+(d.text||"").slice(0,80);if(!knownDocs.has(k))db.documents.push(d);});
+  if(Array.isArray(obj.profiles))obj.profiles.forEach(p=>{if(p.id&&!db.profiles.some(x=>x.id===p.id))db.profiles.push(p);});
+  saveDB();renderAll();toast("備份匯入完成。API Key 未匯入，請重新設定。");
+ }catch(e){toast("匯入失敗："+e.message);}
+}
+function clearChats(){
+ if(!confirm("確定刪除所有對話？此操作不會刪除個人記憶與知識文件。"))return;
+ db.chats=[];db.activeId="";ensureChat();saveDB();renderChat();toast("對話紀錄已清除");
+}
+function initEvents(){
+ $("newChat").onclick=newChat;
+ $("clearChats").onclick=clearChats;
+ document.querySelectorAll("[data-view]").forEach(b=>b.addEventListener("click",()=>showView(b.dataset.view)));
+ $("settings").onclick=$("settingsSide").onclick=openSettings;
+ $("closeSettings").onclick=()=>$("settingsModal").hidden=true;
+ $("testConnection").onclick=testConnection;$("saveProfile").onclick=saveProfile;$("newProfile").onclick=newProfile;$("deleteProfile").onclick=deleteProfile;
+ $("saveSettings").onclick=saveAppSettings;
+ $("profileSelect").onchange=()=>loadProfileFields($("profileSelect").value);
+ $("activeModel").onchange=()=>{db.settings.activeProfileId=$("activeModel").value;saveDB();const p=currentProfile();updateConnection(false,p?.name);};
+ $("compareProfile").onchange=()=>{db.settings.compareProfileId=$("compareProfile").value;saveDB();};
+ $("composer").onsubmit=e=>{e.preventDefault();sendMessage($("prompt").value);};
+ $("prompt").addEventListener("keydown",e=>{if(e.key==="Enter"&&!e.shiftKey&&!e.isComposing){e.preventDefault();$("composer").requestSubmit();}});
+ $("prompt").addEventListener("input",e=>{e.target.style.height="auto";e.target.style.height=Math.min(e.target.scrollHeight,180)+"px";});
+ document.querySelectorAll("[data-prompt]").forEach(b=>b.onclick=()=>{$("prompt").value=b.dataset.prompt;$("prompt").focus();});
+ $("attachmentInput").onchange=async e=>{await handleAttachments(e.target.files);e.target.value="";};
+ $("knowledgeInput").onchange=async e=>{await importKnowledgeFiles(e.target.files);e.target.value="";renderContextChips();};
+ $("voiceInput").onclick=startVoiceInput;
+ $("memoryForm").onsubmit=e=>{e.preventDefault();addMemory($("memoryText").value);$("memoryText").value="";};
+ $("exportChat").onclick=exportCurrentChat;$("exportBackup").onclick=exportBackup;
+ $("importBackup").onchange=async e=>{if(e.target.files[0])await importBackup(e.target.files[0]);e.target.value="";};
+ $("menu").onclick=()=>{$("sidebar").classList.add("open");$("mobileScrim").hidden=false;};
+ $("closeMenu").onclick=closeSidebar;$("mobileScrim").onclick=closeSidebar;
+ $("webSearchToggle").onchange=e=>{if(e.target.checked&&!sessionStorage.getItem("myai.searchKey"))toast("未設定搜尋 API Key；送出問題時會開啟 DuckDuckGo 搜尋頁。");};
+}
+function boot(){
+ initEvents();
+ if(!db.chats.length)newChat();else{if(!activeChat())db.activeId=db.chats[0].id;renderAll();}
+ populateCompareSelect();renderModelSelect();
+ const p=currentProfile();updateConnection(false,p?.name);
+ if("serviceWorker"in navigator&&location.protocol.startsWith("http"))window.addEventListener("load",()=>navigator.serviceWorker.register("./sw.js").catch(()=>{}));
+}
+boot();
+})();
