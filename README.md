@@ -53,7 +53,7 @@
 
 ## 網路搜尋
 
-設定頁可填入 Tavily Search API Key。該金鑰只存在目前分頁，搜尋問題會傳送到 Tavily。若未設定，搜尋開關只會開啟 DuckDuckGo 搜尋頁，微醺 不會自動讀取外部搜尋結果。搜尋服務的額度、價格及條款由服務商決定。
+設定頁可填入 Tavily Search API Key。微醺依 Tavily 最新規格以 `Authorization: Bearer <key>` 標頭驗證，不會把金鑰放進 JSON 請求本文。未設定金鑰時可使用 Tavily 官方 keyless 搜尋模式，但會受共享流量限制。勾選對話輸入區的「網路搜尋」後，微醺會在送出訊息前執行搜尋，將結果交給模型並在回答後列出來源網址；設定頁也提供「測試網路搜尋」按鈕。若 Tavily 搜尋失敗，介面會顯示原因並提供 DuckDuckGo 手動搜尋備援。
 
 ## 雲端記憶 API（Mem0）
 
