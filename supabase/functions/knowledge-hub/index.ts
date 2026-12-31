@@ -97,8 +97,8 @@ async function saveDoc(owner:string,source:string,x:any){
  const canonical=safeUrl(x.url).toString(),content=String(x.content||x.excerpt||"").slice(0,12000),title=String(x.title||canonical).slice(0,500),excerpt=String(x.excerpt||content).slice(0,3500);
  if(!content.trim()&&!title.trim())return "skipped";
  const digest=await hash(title+"\n"+excerpt+"\n"+content),analysis=analyzeKnowledge(title,excerpt,content);
- const {data:old,error:look}=await db.from("knowledge_documents").select("id,content_hash").eq("owner_id",owner).eq("canonical_url",canonical).maybeSingle();
- if(look)throw look;if(old?.content_hash===digest)return "unchanged";
+ const {data:old,error:look}=await db.from("knowledge_documents").select("id,content_hash,metadata").eq("owner_id",owner).eq("canonical_url",canonical).maybeSingle();
+ if(look)throw look;if(old?.content_hash===digest){if(old?.metadata?.v!==2){const {error:me}=await db.from("knowledge_documents").update({metadata:{crawler:"myai-knowledge-hub",v:2,...analysis}}).eq("id",old.id).eq("owner_id",owner);if(me)throw me;}return "unchanged";}
  const {error}=await db.from("knowledge_documents").upsert({owner_id:owner,source_id:source,canonical_url:canonical,url:canonical,title,excerpt,content,content_hash:digest,published_at:x.published_at||null,fetched_at:new Date().toISOString(),visibility:"private",metadata:{crawler:"myai-knowledge-hub",v:2,...analysis}},{onConflict:"owner_id,canonical_url"});
  if(error)throw error;return old?"updated":"added";
 }
