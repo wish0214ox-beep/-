@@ -1,6 +1,6 @@
-# MyAI 個人智慧助理
+# 微醺 個人智慧助理
 
-MyAI 是一個可安裝到 Android 主畫面的繁體中文 PWA。它是**前端工作空間**，可連接你自行選擇及授權的 OpenAI 相容模型服務；GitHub Pages 不會替你執行 AI 模型。
+微醺 是一個可安裝到 Android 主畫面的繁體中文 PWA。它是**前端工作空間**，可連接你自行選擇及授權的 OpenAI 相容模型服務；GitHub Pages 不會替你執行 AI 模型。
 
 ## 已包含功能
 
@@ -25,9 +25,9 @@ MyAI 是一個可安裝到 Android 主畫面的繁體中文 PWA。它是**前端
 
 ## 模型設定
 
-模型服務必須支援 OpenAI 相容的 `/v1/models` 和 `/v1/chat/completions` 端點。MyAI 不內建模型，也不會自動提供免費推論額度。
+模型服務必須支援 OpenAI 相容的 `/v1/models` 和 `/v1/chat/completions` 端點。微醺 不內建模型，也不會自動提供免費推論額度。
 
-在 MyAI → 設定 → 模型管理，填入服務商提供的 API 網址、模型 ID 及金鑰。可新增多組模型設定。API Key 只放在目前分頁的 `sessionStorage`，關閉分頁後需再次輸入。不要把金鑰貼進程式碼或提交至 Repository。
+在 微醺 → 設定 → 模型管理，填入服務商提供的 API 網址、模型 ID 及金鑰。可新增多組模型設定。API Key 只放在目前分頁的 `sessionStorage`，關閉分頁後需再次輸入。不要把金鑰貼進程式碼或提交至 Repository。
 
 ### 本機模型
 
@@ -35,13 +35,13 @@ MyAI 是一個可安裝到 Android 主畫面的繁體中文 PWA。它是**前端
 
 `http://127.0.0.1:8080/v1`
 
-這只在模型伺服器與開啟 MyAI 的瀏覽器位於同一設備，且瀏覽器允許該連線時才可能工作。GitHub Pages 是 HTTPS，而本機服務通常是 HTTP；瀏覽器可能因混合內容、本機網路權限或 CORS 而阻擋。Android 的效能與模型大小取決於手機 RAM、晶片、系統版本及模型量化方式。詳見 [Android 設定說明](./docs/ANDROID_SETUP.md)。
+這只在模型伺服器與開啟 微醺 的瀏覽器位於同一設備，且瀏覽器允許該連線時才可能工作。GitHub Pages 是 HTTPS，而本機服務通常是 HTTP；瀏覽器可能因混合內容、本機網路權限或 CORS 而阻擋。Android 的效能與模型大小取決於手機 RAM、晶片、系統版本及模型量化方式。詳見 [Android 設定說明](./docs/ANDROID_SETUP.md)。
 
 **不要把本機模型伺服器直接暴露到公網。** 若要跨裝置遠端使用，必須另外設置 HTTPS、身分驗證、存取控制及安全網路通道。
 
 ## 網路搜尋
 
-設定頁可填入 Tavily Search API Key。該金鑰只存在目前分頁，搜尋問題會傳送到 Tavily。若未設定，搜尋開關只會開啟 DuckDuckGo 搜尋頁，MyAI 不會自動讀取外部搜尋結果。搜尋服務的額度、價格及條款由服務商決定。
+設定頁可填入 Tavily Search API Key。該金鑰只存在目前分頁，搜尋問題會傳送到 Tavily。若未設定，搜尋開關只會開啟 DuckDuckGo 搜尋頁，微醺 不會自動讀取外部搜尋結果。搜尋服務的額度、價格及條款由服務商決定。
 
 ## 隱私與資料
 
