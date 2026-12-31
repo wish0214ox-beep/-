@@ -307,12 +307,43 @@ function retrieveDocuments(query){
  chunks.sort((a,b)=>b.score-a.score);
  return chunks.slice(0,7).map(c=>"【"+c.name+"｜段落 "+c.index+"】\n"+c.text).join("\n\n").slice(0,18000);
 }
-async function tavilySearch(query){
- const key=sessionStorage.getItem("myai.searchKey");if(!key)return null;
- const response=await fetch("https://api.tavily.com/search",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({api_key:key,query,search_depth:"basic",max_results:5,include_answer:true,include_raw_content:false}),signal:AbortSignal.timeout(20000)});
- if(!response.ok)throw new Error("搜尋服務 HTTP "+response.status);
- const data=await response.json();
- return {answer:data.answer||"",results:(data.results||[]).slice(0,5).map(r=>({title:r.title||r.url,url:r.url,content:r.content||""}))};
+async function tavilySearch(query,keyOverride){
+ const key=String(keyOverride??sessionStorage.getItem("myai.searchKey")??"").trim();
+ const headers={"Content-Type":"application/json"};
+ if(key)headers.Authorization="Bearer "+key;
+ else headers["X-Tavily-Access-Mode"]="keyless";
+ let response;
+ try{
+  response=await fetch("https://api.tavily.com/search",{method:"POST",headers,body:JSON.stringify({query:String(query||"").trim(),search_depth:"basic",max_results:5,include_answer:true,include_raw_content:false}),signal:AbortSignal.timeout(25000)});
+ }catch(error){
+  if(error.name==="AbortError"||error.name==="TimeoutError")throw new Error("Tavily 搜尋逾時，請稍後重試。");
+  throw new Error("無法連線到 Tavily。請檢查網路或瀏覽器限制；詳細訊息："+(error.message||"fetch failed"));
+ }
+ const raw=await response.text();let data={};
+ try{data=raw?JSON.parse(raw):{};}catch{data={detail:raw};}
+ if(!response.ok){
+  const detail=typeof data.detail==="string"?data.detail:data.detail?.error||data.error||raw||"未知錯誤";
+  if(response.status===401)throw new Error("Tavily API Key 無效、已撤銷或驗證格式錯誤（HTTP 401）。請確認金鑰為 tvly- 開頭，並重新貼上。");
+  if(response.status===429)throw new Error("Tavily 搜尋頻率或免費流量已達限制（HTTP 429）。"+detail);
+  if(response.status===432||response.status===433||response.status===434)throw new Error("Tavily 帳戶方案或額度限制（HTTP "+response.status+"）。"+detail);
+  throw new Error("Tavily HTTP "+response.status+"："+String(detail).slice(0,240));
+ }
+ const results=(data.results||[]).filter(r=>r&&r.url).slice(0,5).map(r=>({title:r.title||r.url,url:r.url,content:r.content||"",publishedDate:r.published_date||""}));
+ if(!results.length&&!data.answer)throw new Error("Tavily 有回應，但沒有找到可用搜尋結果。請換一種關鍵字再試。");
+ return {answer:data.answer||"",results,usage:data.usage||null,requestId:data.request_id||""};
+}
+async function testTavilySearch(){
+ const button=$("testSearchApi"),key=$("searchKey").value.trim();
+ button.disabled=true;$("settingsFeedback").textContent=key?"正在用你的 Tavily API Key 測試即時搜尋…":"正在測試 Tavily 免費免金鑰搜尋…";
+ try{
+  const data=await tavilySearch("Taipei Taiwan latest news",key);
+  $("settingsFeedback").textContent="Tavily 搜尋成功！找到 "+data.results.length+" 筆結果。"+(key?"已使用你的 API Key。":"目前使用免金鑰模式，流量有限。")+" 按「完成」儲存設定。";
+ }catch(e){$("settingsFeedback").textContent="Tavily 搜尋測試失敗："+e.message;}
+ finally{button.disabled=false;}
+}
+function webSourcesText(webData){
+ if(!webData||!webData.results?.length)return "";
+ return "\n\n網路搜尋來源（Tavily）\n"+webData.results.map((r,i)=>"["+(i+1)+"] "+r.title+"\n"+r.url+(r.publishedDate?"\n發布日期："+r.publishedDate:"")).join("\n\n");
 }
 function memoryApiKey(){return (sessionStorage.getItem("myai.memoryApiKey")||"").trim();}
 function memoryUserId(){if(!db.settings.memoryUserId){db.settings.memoryUserId="wx-"+uid();saveDB();}return db.settings.memoryUserId;}
@@ -504,12 +535,13 @@ async function sendMessage(text){
  let webData=null,searchWarning="",memoryWarning="",cloudMemories=[];
  try{
   if($("webSearchToggle").checked){
-   const key=sessionStorage.getItem("myai.searchKey");
-   if(key){try{webData=await tavilySearch(query);}catch(e){searchWarning="（網路搜尋失敗："+e.message+"）";}}
-   else{
-    searchWarning="（尚未設定搜尋 API Key；以下回答不包含即時網路查證。可在設定加入 Tavily 金鑰，或手動使用搜尋入口。）";
+   try{
+    webData=await tavilySearch(query);
+    if(!sessionStorage.getItem("myai.searchKey"))toast("已使用 Tavily 免費免金鑰搜尋模式。");
+   }catch(e){
+    searchWarning="（Tavily 網路搜尋失敗："+e.message+"）";
     const opened=window.open("https://duckduckgo.com/?q="+encodeURIComponent(query),"_blank","noopener");
-    if(!opened)searchWarning+=" 請允許瀏覽器開啟新分頁。";
+    if(!opened)searchWarning+=" 也可手動開啟 DuckDuckGo 搜尋。";
    }
   }
   if(db.settings.memoryCloudEnabled){
@@ -520,7 +552,7 @@ async function sendMessage(text){
   const assistant={role:"assistant",content:"",time:Date.now(),modelName:profile.name};
   chat.messages.push(assistant);
   const answer=await callChat(profile,apiMessages,true,value=>{assistant.content=value;const last=$("messages").lastElementChild;if(last){const b=last.querySelector(".bubble");if(b)b.textContent=value;}$("thread").scrollTop=$("thread").scrollHeight;});
-  assistant.content=answer+(searchWarning?"\n\n"+searchWarning:"")+(memoryWarning?"\n\n"+memoryWarning:"");assistant.time=Date.now();
+  assistant.content=answer+(webSourcesText(webData))+(searchWarning?"\n\n"+searchWarning:"")+(memoryWarning?"\n\n"+memoryWarning:"");assistant.time=Date.now();
   saveDB();renderChat();updateConnection(true,profile.name);
   const secondId=db.settings.compareProfileId;
   if(secondId&&secondId!==profile.id){
@@ -608,7 +640,7 @@ function initEvents(){
  $("closeSettings").onclick=()=>$("settingsModal").hidden=true;
  $("testConnection").onclick=testConnection;$("saveProfile").onclick=saveProfile;$("newProfile").onclick=newProfile;$("deleteProfile").onclick=deleteProfile;
  $("saveSettings").onclick=saveAppSettings;
- $("testMemoryApi").onclick=testMemoryApi;$("syncMemories").onclick=syncLocalMemories;
+ $("testMemoryApi").onclick=testMemoryApi;$("syncMemories").onclick=syncLocalMemories;$("testSearchApi").onclick=testTavilySearch;
  $("profileSelect").onchange=()=>loadProfileFields($("profileSelect").value);
  $("activeModel").onchange=()=>{db.settings.activeProfileId=$("activeModel").value;saveDB();const p=currentProfile();updateConnection(false,p?.name);};
  $("compareProfile").onchange=()=>{db.settings.compareProfileId=$("compareProfile").value;saveDB();};
@@ -624,7 +656,7 @@ function initEvents(){
  $("importBackup").onchange=async e=>{if(e.target.files[0])await importBackup(e.target.files[0]);e.target.value="";};
  $("menu").onclick=()=>{$("sidebar").classList.add("open");$("mobileScrim").hidden=false;};
  $("closeMenu").onclick=closeSidebar;$("mobileScrim").onclick=closeSidebar;
- $("webSearchToggle").onchange=e=>{if(e.target.checked&&!sessionStorage.getItem("myai.searchKey"))toast("未設定搜尋 API Key；送出問題時會開啟 DuckDuckGo 搜尋頁。");};
+ $("webSearchToggle").onchange=e=>{if(e.target.checked&&!sessionStorage.getItem("myai.searchKey"))toast("已開啟網路搜尋；目前會使用 Tavily 免費免金鑰模式，流量有限。");};
 }
 function boot(){
  initEvents();
