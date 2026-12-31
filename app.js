@@ -114,9 +114,9 @@ function setStoredSecret(key,value){
  }
 }
 function clearStoredApiKeys(){
- if(!confirm("確定清除這台裝置上微醺保存的所有模型、Tavily 與 Mem0 API Key？這不會刪除你的聊天、記憶或模型設定。"))return;
+ if(!confirm("確定清除這台裝置上微醺保存的所有模型、Tavily 與 搜尋 API Key？這不會刪除你的聊天、記憶或模型設定。"))return;
  db.profiles.forEach(p=>{try{localStorage.removeItem(profileKey(p.id));}catch{}try{sessionStorage.removeItem(profileKey(p.id));}catch{}});
- ["myai.searchKey","myai.memoryApiKey"].forEach(k=>{try{localStorage.removeItem(k);}catch{}try{sessionStorage.removeItem(k);}catch{}});
+ ["myai.searchKey"].forEach(k=>{try{localStorage.removeItem(k);}catch{}try{sessionStorage.removeItem(k);}catch{}});
  $("apiKey").value="";$("searchKey").value="";$("memoryApiKey").value="";
  $("settingsFeedback").textContent="已清除這台裝置保存的所有 API Key；其他資料未受影響。";
  toast("API Key 已清除");
@@ -280,9 +280,9 @@ function populateSettings(){
  $("agentToolsEnabled").checked=db.settings.agentToolsEnabled!==false;
  $("systemPrompt").value=db.settings.systemPrompt||defaultSystem;
  $("searchKey").value=getStoredSecret("myai.searchKey")||"";
- $("memoryApiKey").value=getStoredSecret("myai.memoryApiKey")||"";
+
  $("memoryCloudEnabled").checked=!!db.settings.memoryCloudEnabled;
- $("memoryUserId").value=db.settings.memoryUserId||("wx-"+uid());
+
  const select=$("profileSelect");select.replaceChildren();
  db.profiles.forEach(p=>{const o=document.createElement("option");o.value=p.id;o.textContent=p.name;select.append(o);});
  if(db.profiles.length){select.value=db.settings.activeProfileId||db.profiles[0].id;loadProfileFields(select.value);}
@@ -345,17 +345,17 @@ function deleteProfile(){
 }
 function saveAppSettings(){
  const aiName=$("aiName").value.trim()||"微醺",systemPrompt=$("systemPrompt").value.trim()||defaultSystem;
- const compareId=$("compareProfile").value||"",sk=$("searchKey").value.trim(),mk=$("memoryApiKey").value.trim();
+ const compareId=$("compareProfile").value||"",sk=$("searchKey").value.trim();
  const proactive=$("proactiveSuggestions").checked,toolsEnabled=$("agentToolsEnabled").checked;
  const memoryEnabled=$("memoryCloudEnabled").checked;
- const memoryUserId=$("memoryUserId").value.trim()||("wx-"+uid());
+
  if(normalizeBase($("apiBase").value))saveProfile();
  db.settings.aiName=aiName;db.settings.systemPrompt=systemPrompt;db.settings.compareProfileId=compareId;
- db.settings.memoryCloudEnabled=memoryEnabled;db.settings.memoryUserId=memoryUserId;db.settings.proactiveSuggestions=proactive;db.settings.agentToolsEnabled=toolsEnabled;db.settings.requireActionApproval=true;
+ db.settings.memoryCloudEnabled=memoryEnabled;db.settings.proactiveSuggestions=proactive;db.settings.agentToolsEnabled=toolsEnabled;db.settings.requireActionApproval=true;
  if(sk)setStoredSecret("myai.searchKey",sk);else setStoredSecret("myai.searchKey","");
- if(mk)setStoredSecret("myai.memoryApiKey",mk);else setStoredSecret("myai.memoryApiKey","");
+
  saveDB();$("settingsModal").hidden=true;renderAll();
- toast(memoryEnabled&&!mk?"設定已儲存；請重新開啟設定填入 Mem0 API Key。":"微醺設定已儲存");
+ toast(memoryEnabled?"雲端記憶已啟用；請先登入雲端帳號。":"微醺設定已儲存");
 }
 function tokenize(text){return String(text||"").toLowerCase().split(/[^\p{L}\p{N}_]+/u).filter(t=>t.length>1).slice(0,80);}
 function scoreText(text,terms){
@@ -461,55 +461,38 @@ function approveAgentAction(mi,ai){
  saveDB();renderTasks();renderNotes();renderMemories();renderChat();
 }
 
-function memoryApiKey(){return (getStoredSecret("myai.memoryApiKey")||"").trim();}
-function memoryUserId(){if(!db.settings.memoryUserId){db.settings.memoryUserId="wx-"+uid();saveDB();}return db.settings.memoryUserId;}
-async function mem0Request(path,payload,key){
- const apiKey=(key||memoryApiKey()).trim();if(!apiKey)throw new Error("尚未設定 Mem0 API Key。");
- const response=await fetch("https://api.mem0.ai"+path,{method:"POST",headers:{"Content-Type":"application/json","Accept":"application/json","Authorization":"Token "+apiKey},body:JSON.stringify(payload),signal:AbortSignal.timeout(30000)});
- if(!response.ok)throw new Error("Mem0 HTTP "+response.status+"："+(await response.text()).slice(0,220));
- return await response.json();
+async function cloudMemoryAdd(value){
+ if(!window.MyAICloudKnowledge?.memory)throw new Error("雲端記憶模組尚未載入，請重新整理頁面。");
+ return window.MyAICloudKnowledge.memory.add(String(value||"").trim().slice(0,1000));
 }
-async function mem0SaveMemory(value,key,userId){
- const textValue=String(value||"").trim();if(!textValue)throw new Error("記憶內容不能空白");
- return await mem0Request("/v3/memories/add/",{user_id:userId||memoryUserId(),messages:[{role:"user",content:textValue}],metadata:{source:"microdrunk-manual-memory"}},key);
-}
-async function mem0Search(query){
- if(!db.settings.memoryCloudEnabled)return [];
- const key=memoryApiKey();if(!key)throw new Error("尚未設定 Mem0 API Key");
- const data=await mem0Request("/v3/memories/search/",{query:String(query||"").slice(0,1000),filters:{user_id:memoryUserId()},top_k:6},key);
- return (data.results||[]).map(x=>String(x.memory||"").trim()).filter(Boolean).slice(0,6);
-}
-async function pushMemoryRecordToCloud(item,key,userId){
- const result=await mem0SaveMemory(item.text||item,key,userId);
- item.mem0SubmittedAt=Date.now();item.mem0UserId=userId||memoryUserId();item.mem0EventId=result.event_id||"";
- saveDB();renderMemories();
- return result;
+async function cloudMemorySearch(query){
+ if(!window.MyAICloudKnowledge?.memory)return [];
+ const result=await window.MyAICloudKnowledge.memory.search(String(query||"").slice(0,500));
+ return (result.memories||[]).map(x=>String(x.content||"").trim()).filter(Boolean).slice(0,6);
 }
 async function testMemoryApi(){
- const button=$("testMemoryApi"),key=$("memoryApiKey").value.trim(),userId=$("memoryUserId").value.trim()||("wx-"+uid());
- if(!key){$("settingsFeedback").textContent="請先填入 Mem0 API Key。";return;}
- button.disabled=true;$("settingsFeedback").textContent="正在測試 Mem0 記憶搜尋 API…";
+ const button=$("testMemoryApi");button.disabled=true;$("settingsFeedback").textContent="正在測試帳號雲端記憶…";
  try{
-  const data=await mem0Request("/v3/memories/search/",{query:"Micro Drunk connection test",filters:{user_id:userId},top_k:1},key);
-  $("settingsFeedback").textContent="Mem0 API 連線成功。此使用者目前找到 "+((data.results||[]).length)+" 則相關記憶。按「完成」保存金鑰與設定。";
- }catch(e){$("settingsFeedback").textContent="Mem0 API 連線失敗："+e.message+"。請確認 API Key、網路與服務是否允許瀏覽器跨來源存取（CORS）。";}
+  const result=await window.MyAICloudKnowledge.memory.list();
+  $("settingsFeedback").textContent="雲端記憶連線成功！目前帳號保存 "+(result.memories||[]).length+" 則記憶。";
+ }catch(e){$("settingsFeedback").textContent=e.message;}
  finally{button.disabled=false;}
 }
 async function syncLocalMemories(){
- const button=$("syncMemories"),key=$("memoryApiKey").value.trim()||memoryApiKey(),userId=$("memoryUserId").value.trim()||memoryUserId();
- if(!key){$("settingsFeedback").textContent="請先填入 Mem0 API Key。";return;}
- if(!$("memoryCloudEnabled").checked){$("settingsFeedback").textContent="請先勾選「啟用雲端記憶保存與檢索」。";return;}
- button.disabled=true;setStoredSecret("myai.memoryApiKey",key);db.settings.memoryUserId=userId;db.settings.memoryCloudEnabled=true;
- db.memories=db.memories.map(m=>typeof m==="string"?{id:uid(),text:m,createdAt:Date.now()}:m);saveDB();
- const pending=db.memories.filter(m=>!(m.mem0SubmittedAt&&m.mem0UserId===userId));
- if(!pending.length){$("settingsFeedback").textContent="本機記憶已全部送交此 Mem0 使用者 ID。";button.disabled=false;return;}
- let success=0,failed=0;
- for(const item of pending){
-  try{await pushMemoryRecordToCloud(item,key,userId);success++;}
-  catch(e){failed++;$("settingsFeedback").textContent="同步進度 "+success+"/"+pending.length+"；失敗："+e.message;}
- }
- $("settingsFeedback").textContent="記憶同步完成：成功送交 "+success+" 則，失敗 "+failed+" 則。Mem0 會在雲端非同步整理記憶。";
- button.disabled=false;
+ const button=$("syncMemories");button.disabled=true;
+ try{
+  if(!window.MyAICloudKnowledge?.memory)throw new Error("雲端記憶模組尚未載入。");
+  let success=0,failed=0;
+  for(const raw of db.memories){
+   const item=typeof raw==="string"?{text:raw}:raw;
+   if(item.cloudMemoryId)continue;
+   try{const result=await cloudMemoryAdd(item.text||"");item.cloudMemoryId=result.memory?.id||"";success++;}
+   catch{failed++;}
+  }
+  saveDB();renderMemories();
+  $("settingsFeedback").textContent="本機記憶同步完成：成功 "+success+" 則，失敗 "+failed+" 則。";
+ }catch(e){$("settingsFeedback").textContent=e.message;}
+ finally{button.disabled=false;}
 }
 function buildSystem(query,webData,cloudMemories,cloudDocuments){
  let prompt=(db.settings.systemPrompt||defaultSystem)+"\n\n"+(modePrompts[$("mode").value]||modePrompts.general);
