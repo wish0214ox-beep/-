@@ -117,7 +117,7 @@ function clearStoredApiKeys(){
  if(!confirm("確定清除這台裝置上微醺保存的所有模型、Tavily 與 搜尋 API Key？這不會刪除你的聊天、記憶或模型設定。"))return;
  db.profiles.forEach(p=>{try{localStorage.removeItem(profileKey(p.id));}catch{}try{sessionStorage.removeItem(profileKey(p.id));}catch{}});
  ["myai.searchKey"].forEach(k=>{try{localStorage.removeItem(k);}catch{}try{sessionStorage.removeItem(k);}catch{}});
- $("apiKey").value="";$("searchKey").value="";$("memoryApiKey").value="";
+ $("apiKey").value="";$("searchKey").value="";
  $("settingsFeedback").textContent="已清除這台裝置保存的所有 API Key；其他資料未受影響。";
  toast("API Key 已清除");
 }
