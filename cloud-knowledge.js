@@ -197,7 +197,7 @@ async function init(){
 async function memoryApi(action,values={}) {
   const {data:{session}}=await client.auth.getSession();
   if(!session?.access_token)throw Error("請先到「知識文件 → 網路資料庫」登入帳號，才能啟用跨裝置雲端記憶。");
-  const r=await fetch(cfg.supabaseUrl.replace(/\\/$/,"")+"/functions/v1/public-ai",{
+  const r=await fetch(cfg.supabaseUrl.replace(/\/$/,"")+"/functions/v1/public-ai",{
     method:"POST",headers:{"Content-Type":"application/json","apikey":cfg.publishableKey,"Authorization":"Bearer "+session.access_token},
     body:JSON.stringify({action,...values})
   });
