@@ -241,7 +241,7 @@ async function importTaiwanOpenDataIds(owner:string,startId:number,limit:number)
 }
 
 async function action(name:string,p:any,owner:string|null){
- if(name==="import_open_data_ids"){return await importTaiwanOpenDataIds("6008e184-c1d2-4939-a130-73c02f549025",Math.max(1,Number(p.start_id)||161170),Math.max(1,Math.min(40,Number(p.limit)||30)));}
+ if(name==="import_open_data_ids"){return await importTaiwanOpenDataIds("6008e184-c1d2-4939-a130-73c02f549025",Math.max(1,Number(p.start_id)||161170),Math.max(1,Math.min(80,Number(p.limit)||60)));}
  if(name==="sync_due"){
   const {data,error}=await db.from("knowledge_sources").select("*").eq("active",true).lte("next_fetch_at",new Date().toISOString()).order("next_fetch_at").limit(6);if(error)throw error;
   const results=[];for(const s of data||[]){
