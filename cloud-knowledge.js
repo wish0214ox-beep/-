@@ -206,6 +206,53 @@ async function init(){
   },"正在處理資料來源…");
  };
 }
+
+const newsState={items:[],loadedAt:0,busy:false};
+function newsEsc(value){return String(value??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
+function newsDate(value){if(!value)return "時間未提供";const d=new Date(value);return Number.isNaN(d.getTime())?"時間未提供":d.toLocaleString("zh-TW",{month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit"});}
+function renderNews(){
+ const host=$("newsFeed");if(!host)return;
+ const term=($("newsSearch")?.value||"").trim().toLowerCase(),category=$("newsCategory")?.value||"",importance=$("newsImportance")?.value||"";
+ const items=newsState.items.filter(item=>{
+  const meta=item.metadata||{},hay=(item.title+" "+(meta.news_summary||item.excerpt||"")).toLowerCase();
+  return (!term||hay.includes(term))&&(!category||meta.news_category===category)&&(!importance||meta.importance_label===importance);
+ });
+ host.replaceChildren();
+ if(!items.length){const p=document.createElement("p");p.className="hint";p.textContent=newsState.items.length?"沒有符合篩選條件的新聞。":"目前尚無已編輯新聞；新的 RSS 文章收集後會自動進入新聞中心。";host.append(p);return;}
+ for(const item of items){
+  const m=item.metadata||{},card=document.createElement("article");card.className="news-card";
+  const label=m.importance_label||"一般",pill=document.createElement("span");pill.className="news-pill "+(label==="高度關注"?"high":label==="值得關注"?"medium":"");pill.textContent=label+" · "+(m.importance_score||1)+"/5";
+  const category=document.createElement("span");category.className="news-category";category.textContent=m.news_category||"其他";
+  const top=document.createElement("div");top.className="news-card-top";top.append(category,pill);
+  const title=document.createElement("h3");title.textContent=item.title||"未命名新聞";
+  const summary=document.createElement("p");summary.className="news-summary";summary.textContent=m.news_summary||item.excerpt||"來源未提供摘要。";
+  const meta=document.createElement("div");meta.className="news-meta";meta.textContent=(m.source_name||"公開來源")+" · "+newsDate(item.published_at||item.fetched_at);
+  const verification=document.createElement("small");verification.className="news-verification";verification.textContent=m.verification_status==="verified"?"已完成查證":"尚未完成獨立來源查證";
+  const link=document.createElement("a");link.href=item.url||"#";link.target="_blank";link.rel="noopener noreferrer";link.textContent="閱讀原始報導 ↗";
+  card.append(top,title,summary,meta,verification,link);host.append(card);
+ }
+ $("newsStatus").textContent="顯示 "+items.length+" 則新聞 · 共載入 "+newsState.items.length+" 則公開新聞";
+}
+async function loadNews(force=false){
+ if(newsState.busy)return;newsState.busy=true;
+ const status=$("newsStatus"),button=$("newsRefresh");
+ if(status)status.textContent="正在載入最新新聞…";if(button)button.disabled=true;
+ try{
+  if(!client)throw new Error("雲端資料庫尚未初始化，請稍後再試。");
+  const {data,error}=await client.from("knowledge_documents").select("id,title,excerpt,url,published_at,fetched_at,metadata").eq("visibility","public").filter("metadata->>is_news","eq","true").order("published_at",{ascending:false,nullsFirst:false}).order("fetched_at",{ascending:false}).limit(80);
+  if(error)throw error;
+  newsState.items=data||[];newsState.loadedAt=Date.now();
+  $("newsUpdatedAt").textContent="更新於 "+new Date(newsState.loadedAt).toLocaleTimeString("zh-TW");
+  renderNews();
+ }catch(e){if(status)status.textContent="新聞載入失敗："+(e.message||String(e));}
+ finally{newsState.busy=false;if(button)button.disabled=false;}
+}
+function initNews(){
+ $("newsRefresh")?.addEventListener("click",()=>loadNews(true));
+ ["newsSearch","newsCategory","newsImportance"].forEach(id=>$(id)?.addEventListener(id==="newsSearch"?"input":"change",renderNews));
+}
+window.MyAINews={refresh:()=>loadNews(false),reload:()=>loadNews(true)};
+
 async function memoryApi(action,values={}) {
   const {data:{session}}=await client.auth.getSession();
   if(!session?.access_token)throw Error("請先到「知識文件 → 網路資料庫」登入帳號，才能啟用跨裝置雲端記憶。");
@@ -242,5 +289,5 @@ window.MyAICloudKnowledge={memory:{
   return result.results||[];
  }
 };
-document.addEventListener("DOMContentLoaded",init);
+document.addEventListener("DOMContentLoaded",()=>{init();initNews();});
 })();
