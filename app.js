@@ -369,7 +369,7 @@ async function handleAttachments(fileList){
  }
  renderImagePreview();renderContextChips();
 }
-async function buildApiMessages(chat,query,images,webData,profile){
+async function buildApiMessages(chat,query,fallbackImages,webData,profile){
  const recent=[];
  for(const m of chat.messages.slice(-36)){
   let messageContent=m.content;
@@ -384,10 +384,13 @@ async function buildApiMessages(chat,query,images,webData,profile){
   recent.push({role:m.role==="assistant"?"assistant":"user",content:messageContent});
  }
  if(images&&images.length&&recent.length){
-  const last=recent[recent.length-1];
-  const parts=Array.isArray(last.content)?last.content:[{type:"text",text:query||"請分析附件圖片。"}];
-  images.forEach(img=>parts.push({type:"image_url",image_url:{url:img.dataUrl}}));
-  last.content=parts;
+  let lastUser=-1;for(let i=recent.length-1;i>=0;i--){if(recent[i].role==="user"){lastUser=i;break;}}
+  if(lastUser>=0){
+   const last=recent[lastUser],parts=Array.isArray(last.content)?last.content:[{type:"text",text:query||"請分析附件圖片。"}];
+   const alreadyHasImage=parts.some(x=>x.type==="image_url");
+   if(!alreadyHasImage)images.forEach(img=>parts.push({type:"image_url",image_url:{url:img.dataUrl}}));
+   last.content=parts;
+  }
  }
  return [{role:"system",content:buildSystem(query,webData)},...recent];
 }
@@ -430,8 +433,8 @@ async function sendMessage(text){
  if(!profile){openSettings();toast("請先新增一個模型設定");return;}
  const query=text.trim()||(images.length?"請分析這張圖片，描述重要細節並回答可能的問題。":"");
  const chat=ensureChat();
- const names=images.map(x=>x.name),attachmentRefs=[];
- for(const image of images){const stored=await storeImage(image);if(stored)attachmentRefs.push(stored);}
+ const names=images.map(x=>x.name),attachmentRefs=[],fallbackImages=[];
+ for(const image of images){const stored=await storeImage(image);if(stored)attachmentRefs.push(stored);else fallbackImages.push(image);}
  const userMessage={role:"user",content:query,attachmentNames:names,attachmentRefs,time:Date.now()};
  chat.messages.push(userMessage);if(chat.messages.filter(m=>m.role==="user").length===1)chat.title=query.slice(0,30)||"圖片分析";
  chat.updatedAt=Date.now();saveDB();
@@ -460,7 +463,7 @@ async function sendMessage(text){
     const secondMessage={role:"assistant",content:"第二模型正在交叉檢查…",time:Date.now(),modelName:second.name};
     chat.messages.push(secondMessage);saveDB();renderChat();
     try{
-     const secondMessages=await buildApiMessages({messages:chat.messages.slice(0,-1)},query,images,webData,second);
+     const secondMessages=await buildApiMessages({messages:chat.messages.slice(0,-1)},query,fallbackImages,webData,second);
      secondMessages[0].content+="\\n\\n請以獨立的第二模型角度檢查前一個模型的答案，指出正確之處、錯誤風險與遺漏；不要為了附和而照抄。";
      secondMessage.content=await callChat(second,secondMessages,false,null);
      secondMessage.time=Date.now();
