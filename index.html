@@ -16,6 +16,7 @@
     <button data-view="chat" class="selected">◈ <span>AI 對話</span></button>
     <button data-view="memory">✧ <span>個人記憶</span></button>
     <button data-view="knowledge">▤ <span>知識文件</span></button>
+    <button data-view="tasks">☷ <span>任務與筆記</span></button>
   </nav>
   <div class="section-label">最近對話 <button id="clearChats">清除</button></div>
   <div id="history" class="history"></div>
@@ -81,6 +82,25 @@
   <input id="knowledgeInput" type="file" accept=".txt,.md,.markdown,.pdf,.docx" multiple hidden>
   <div id="fileList" class="item-list"></div>
 </section>
+
+<section id="tasks" class="view utility-view" hidden>
+  <div class="utility-head"><div class="eyebrow">PERSONAL WORKFLOW</div><h2>任務與筆記</h2><p>把想法轉成可追蹤的工作。任務與筆記保存在目前瀏覽器；由微醺提出的新增操作，會先等你核准。</p></div>
+  <div class="task-section">
+    <h3>任務管理</h3>
+    <form id="taskForm" class="task-form">
+      <input id="taskTitle" maxlength="120" required placeholder="任務名稱">
+      <textarea id="taskDetail" rows="2" maxlength="1200" placeholder="補充說明（選填）"></textarea>
+      <div class="task-form-row"><label>期限<input id="taskDueDate" type="date"></label><label>優先級<select id="taskPriority"><option value="高">高</option><option value="中" selected>中</option><option value="低">低</option></select></label><button type="submit">＋ 新增任務</button></div>
+    </form>
+    <p id="taskSummary" class="task-summary">共 0 項任務</p>
+    <div id="taskList" class="task-list"></div>
+  </div>
+  <div class="task-section">
+    <h3>快速筆記</h3>
+    <form id="noteForm" class="note-form"><input id="noteTitle" maxlength="100" required placeholder="筆記標題"><textarea id="noteContent" rows="4" maxlength="8000" required placeholder="記下靈感、會議摘要或重要資訊"></textarea><button type="submit">＋ 儲存筆記</button></form>
+    <div id="noteList" class="note-list"></div>
+  </div>
+</section>
 </main>
 </div>
 
@@ -108,6 +128,11 @@
       <label>API Key（保存在此裝置）<input id="apiKey" type="password" autocomplete="off" placeholder="沒有金鑰可留空"></label>
       <div class="button-row"><button id="testConnection" class="secondary">測試連線</button><button id="saveProfile" class="primary">儲存模型</button><button id="newProfile" class="secondary">新增模型</button><button id="deleteProfile" class="danger">刪除</button></div>
       <label>第二模型（可選，用於交叉檢查）<select id="compareProfile"><option value="">不使用第二模型</option></select></label>
+    </div>
+    <div class="setting-section"><h3>自主助理行為</h3>
+      <label class="check-setting"><input id="proactiveSuggestions" type="checkbox" checked> 主動提出建議與下一步</label>
+      <label class="check-setting"><input id="agentToolsEnabled" type="checkbox" checked> 啟用 AI 工具呼叫（記憶、知識、任務與筆記）</label>
+      <p class="hint">安全規則固定啟用：搜尋與讀取本機資料可直接完成；新增任務、保存記憶、建立筆記與開啟外部網站都必須先顯示操作內容，再由你按「核准執行」。不會自行傳送訊息、購買、發布或操作其他網站帳戶。</p>
     </div>
     <div class="setting-section"><h3>AI 個性</h3>
       <label>AI 顯示名稱<input id="aiName" value="微醺" maxlength="32"></label>
