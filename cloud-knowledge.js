@@ -465,6 +465,13 @@ async function loadNews(force=false){
 function initNews(){
  $("newsRefresh")?.addEventListener("click",()=>loadNews(true));
  ["newsSearch","newsCategory","newsImportance"].forEach(id=>$(id)?.addEventListener(id==="newsSearch"?"input":"change",renderNews));
+ // Keep the visible News Center fresh without polling while the tab is hidden.
+ const refreshIfDue=()=>{
+  const view=$("news");
+  if(document.visibilityState==="visible"&&view&&!view.hidden&&Date.now()-newsState.loadedAt>=5*60*1000)loadNews();
+ };
+ setInterval(refreshIfDue,60*1000);
+ document.addEventListener("visibilitychange",refreshIfDue);
 }
 window.MyAINews={refresh:()=>loadNews(false),reload:()=>loadNews(true)};
 
