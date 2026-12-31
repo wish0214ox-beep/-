@@ -210,28 +210,60 @@ async function init(){
 const newsState={items:[],loadedAt:0,busy:false};
 function newsEsc(value){return String(value??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
 function newsDate(value){if(!value)return "時間未提供";const d=new Date(value);return Number.isNaN(d.getTime())?"時間未提供":d.toLocaleString("zh-TW",{month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit"});}
+function newsCanonicalUrl(item){
+ try{
+  const u=new URL(item.url);u.hash="";
+  for(const key of [...u.searchParams.keys()])if(/^utm_/i.test(key)||["fbclid","gclid","at_medium","at_campaign"].includes(key))u.searchParams.delete(key);
+  u.searchParams.sort();return u.origin+u.pathname+u.search;
+ }catch{return String(item.url||item.id||"");}
+}
+function newsHost(item){
+ try{return new URL(item.url).hostname.replace(/^www\\./i,"").toLowerCase();}
+ catch{try{return new URL(item.metadata?.source_url).hostname.replace(/^www\\./i,"").toLowerCase();}catch{return "來源未標示";}}
+}
 function renderNews(){
  const host=$("newsFeed");if(!host)return;
  const term=($("newsSearch")?.value||"").trim().toLowerCase(),category=$("newsCategory")?.value||"",importance=$("newsImportance")?.value||"";
- const items=newsState.items.filter(item=>{
+ const filtered=newsState.items.filter(item=>{
   const meta=item.metadata||{},hay=(item.title+" "+(meta.news_summary||item.excerpt||"")).toLowerCase();
   return (!term||hay.includes(term))&&(!category||meta.news_category===category)&&(!importance||meta.importance_label===importance);
  });
+ // 同一篇文章可能由多個 RSS feed 收進來；先依文章網址去重。
+ const unique=new Map();
+ for(const item of filtered){const key=newsCanonicalUrl(item);if(!unique.has(key))unique.set(key,item);}
+ const groups=new Map();
+ for(const item of unique.values()){
+  const key=item.metadata?.event_key||newsCanonicalUrl(item);
+  if(!groups.has(key))groups.set(key,[]);
+  groups.get(key).push(item);
+ }
+ const events=[...groups.values()].map(group=>{
+  group.sort((a,b)=>new Date(b.published_at||b.fetched_at||0)-new Date(a.published_at||a.fetched_at||0));
+  return {items:group,primary:group[0],hosts:[...new Set(group.map(newsHost))]};
+ }).sort((a,b)=>new Date(b.primary.published_at||b.primary.fetched_at||0)-new Date(a.primary.published_at||a.primary.fetched_at||0));
  host.replaceChildren();
- if(!items.length){const p=document.createElement("p");p.className="hint";p.textContent=newsState.items.length?"沒有符合篩選條件的新聞。":"目前尚無已編輯新聞；新的 RSS 文章收集後會自動進入新聞中心。";host.append(p);return;}
- for(const item of items){
-  const m=item.metadata||{},card=document.createElement("article");card.className="news-card";
+ if(!events.length){const p=document.createElement("p");p.className="hint";p.textContent=newsState.items.length?"沒有符合篩選條件的新聞。":"目前尚無已編輯新聞；新的 RSS 文章收集後會自動進入新聞中心。";host.append(p);return;}
+ let multiSourceEvents=0;
+ for(const event of events){
+  const item=event.primary,m=item.metadata||{},card=document.createElement("article");card.className="news-card";
   const label=m.importance_label||"一般",pill=document.createElement("span");pill.className="news-pill "+(label==="高度關注"?"high":label==="值得關注"?"medium":"");pill.textContent=label+" · "+(m.importance_score||1)+"/5";
   const category=document.createElement("span");category.className="news-category";category.textContent=m.news_category||"其他";
-  const top=document.createElement("div");top.className="news-card-top";top.append(category,pill);
+  const groupBadge=document.createElement("span");groupBadge.className="news-category";groupBadge.textContent=event.hosts.length>=2?"多來源報導":"單一來源";if(event.hosts.length>=2)multiSourceEvents++;
+  const top=document.createElement("div");top.className="news-card-top";top.append(category,pill,groupBadge);
   const title=document.createElement("h3");title.textContent=item.title||"未命名新聞";
   const summary=document.createElement("p");summary.className="news-summary";summary.textContent=m.news_summary||item.excerpt||"來源未提供摘要。";
-  const meta=document.createElement("div");meta.className="news-meta";meta.textContent=(m.source_name||"公開來源")+" · "+newsDate(item.published_at||item.fetched_at);
+  const meta=document.createElement("div");meta.className="news-meta";meta.textContent=(m.source_name||event.hosts[0]||"公開來源")+" · "+newsDate(item.published_at||item.fetched_at)+" · "+event.items.length+" 篇報導／"+event.hosts.length+" 個網域";
   const verification=document.createElement("small");verification.className="news-verification";verification.textContent=m.verification_status==="verified"?"已完成查證":"尚未完成獨立來源查證";
   const link=document.createElement("a");link.href=item.url||"#";link.target="_blank";link.rel="noopener noreferrer";link.textContent="閱讀原始報導 ↗";
-  card.append(top,title,summary,meta,verification,link);host.append(card);
+  card.append(top,title,summary,meta,verification,link);
+  if(event.items.length>1){
+   const more=document.createElement("div");more.className="news-meta";more.textContent="同事件報導：";
+   for(const other of event.items.slice(1)){const a=document.createElement("a");a.href=other.url||"#";a.target="_blank";a.rel="noopener noreferrer";a.textContent=other.metadata?.source_name||newsHost(other);a.style.marginLeft="8px";more.append(a);}
+   card.append(more);
+  }
+  host.append(card);
  }
- $("newsStatus").textContent="顯示 "+items.length+" 則新聞 · 共載入 "+newsState.items.length+" 則公開新聞";
+ $("newsStatus").textContent="顯示 "+events.length+" 個事件 · "+unique.size+" 篇去重新聞 · 多來源事件 "+multiSourceEvents+" 個 · 本次載入 "+newsState.items.length+" 則";
 }
 async function loadNews(force=false){
  if(newsState.busy)return;newsState.busy=true;
