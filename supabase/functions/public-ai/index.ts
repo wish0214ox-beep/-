@@ -32,16 +32,18 @@ Deno.serve(async(req:Request)=>{
   const origin=req.headers.get("origin");
   if(origin && origin!==allowedOrigin && !/^http:\/\/localhost(:\d+)?$/.test(origin)) return json({error:"Origin not allowed"},403);
   if(!GEMINI_API_KEY) return json({error:"微醺雲端 AI 尚未完成站長金鑰設定，請稍後再試。"},503);
-  const ip=(req.headers.get("cf-connecting-ip")||req.headers.get("x-real-ip")||req.headers.get("x-forwarded-for")||"unknown").split(",")[0].trim().slice(0,100);
+  const forwarded=(req.headers.get("x-forwarded-for")||"").split(",").map(x=>x.trim()).filter(Boolean);
+  const ip=(req.headers.get("cf-connecting-ip")||req.headers.get("x-real-ip")||forwarded.at(-1)||"unknown").trim().slice(0,100);
   const subject=await digest("myai-public-ai:"+ip);
   try {
     if(!await limit(subject+":minute", "api", 6, 60)) return json({error:"目前使用人數較多，請稍等一分鐘再試。"},429);
     if(!await limit(subject+":window", "api", 40, 600)) return json({error:"此網路的免費 AI 使用額度已暫時用完，請稍後再試。"},429);
   } catch { return json({error:"目前無法確認免費使用額度，為避免超額請稍後再試。"},503); }
-  const length=Number(req.headers.get("content-length")||0);
-  if(length>4_500_000) return json({error:"這次訊息或附件太大，請縮小附件後再試。"},413);
+  let rawBody="";
+  try { rawBody=await req.text(); } catch { return json({error:"無法讀取請求內容。"},400); }
+  if(new TextEncoder().encode(rawBody).byteLength>4_500_000) return json({error:"這次訊息或附件太大，請縮小附件後再試。"},413);
   let payload:any;
-  try { payload=await req.json(); } catch { return json({error:"請求格式不正確。"},400); }
+  try { payload=JSON.parse(rawBody); } catch { return json({error:"請求格式不正確。"},400); }
   if(!Array.isArray(payload?.messages)||payload.messages.length<1||payload.messages.length>30) return json({error:"對話內容格式不正確或訊息過多。"},400);
   const messages=payload.messages.map((m:any)=>({
     role:["system","user","assistant","tool"].includes(m?.role)?m.role:"user",
