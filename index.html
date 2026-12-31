@@ -5,7 +5,7 @@
 <meta name="theme-color" content="#101522"><meta name="description" content="微醺雲端 AI 助理：訪客免自備 API Key，使用免費額度模型與私人知識庫。">
 <title>微醺 AI｜公開智慧工作空間</title>
 <link rel="manifest" href="./manifest.webmanifest"><link rel="icon" href="./assets/icon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="./styles.css?v=15"><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script><script defer src="./cloud-config.js"></script><script defer src="./app.js?v=16"></script><script defer src="./cloud-knowledge.js?v=23"></script>
+<link rel="stylesheet" href="./styles.css?v=15"><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script><script defer src="./cloud-config.js"></script><script defer src="./app.js?v=16"></script><script defer src="./cloud-knowledge.js?v=24"></script>
 </head>
 <body>
 <div class="layout">
@@ -113,6 +113,7 @@
         <button type="submit">＋ 加入來源</button>
       </form>
       <div class="cloud-toolbar"><span id="cloudCounts">載入中…</span><div><button id="cloudAddStarters" type="button">＋ 加入 16 個全類別來源</button><button id="cloudSyncAll" type="button">全部同步</button><button id="cloudRefresh" type="button" class="secondary">重新整理</button></div></div>
+      <p id="cloudHealthSummary" class="hint" aria-live="polite">來源健康檢查載入中…</p>
       <div class="cloud-columns">
         <section><h4>追蹤來源</h4><div id="cloudSources" class="cloud-list"></div></section>
         <section><h4>最新收集資料（自動分類與摘要）</h4><div id="cloudDocuments" class="cloud-list"></div></section>
