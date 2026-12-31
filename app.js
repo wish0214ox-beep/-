@@ -112,6 +112,11 @@ function clearStoredApiKeys(){
  toast("API Key 已清除");
 }
 function apiHeaders(profile){
+ if(profile?.cloud){
+  const cfg=window.MYAI_CLOUD_CONFIG||{};
+  if(!cfg.publishableKey)throw new Error("雲端 AI 尚未完成公開金鑰設定。");
+  return {"Content-Type":"application/json","apikey":cfg.publishableKey};
+ }
  const key=(getStoredSecret(profileKey(profile.id))||"").trim();
  if(!key)throw new Error("尚未設定此模型的 API Key。請到「設定 → 模型管理」貼上服務商金鑰並按「儲存模型」；沒有金鑰時不會送出未授權請求。");
  return {"Content-Type":"application/json","Authorization":"Bearer "+key};
@@ -382,6 +387,20 @@ async function tavilySearch(query,keyOverride){
  if(!results.length&&!data.answer)throw new Error("Tavily 有回應，但沒有找到可用搜尋結果。請換一種關鍵字再試。");
  return {answer:data.answer||"",results,usage:data.usage||null,requestId:data.request_id||""};
 }
+async function cloudTavilySearch(query){
+ const cfg=window.MYAI_CLOUD_CONFIG||{};
+ if(!cfg.supabaseUrl||!cfg.publishableKey)throw new Error("雲端搜尋設定尚未完成。");
+ const response=await fetch(cfg.supabaseUrl.replace(/\/$/,"")+"/functions/v1/public-ai",{
+  method:"POST",
+  headers:{"Content-Type":"application/json","apikey":cfg.publishableKey},
+  body:JSON.stringify({action:"search",query:String(query||"").trim()}),
+  signal:AbortSignal.timeout(30000)
+ });
+ const raw=await response.text();let data={};
+ try{data=raw?JSON.parse(raw):{};}catch{data={error:raw};}
+ if(!response.ok)throw new Error(data.error||("搜尋服務 HTTP "+response.status));
+ return {answer:data.answer||"",results:Array.isArray(data.results)?data.results:[],usage:null,requestId:"",provider:data.provider||"Tavily"};
+}
 async function testTavilySearch(){
  const button=$("testSearchApi"),key=$("searchKey").value.trim();
  button.disabled=true;$("settingsFeedback").textContent=key?"正在用你的 Tavily API Key 測試即時搜尋…":"正在測試 Tavily 免費免金鑰搜尋…";
@@ -629,12 +648,10 @@ async function sendMessage(text){
  try{
   if($("webSearchToggle").checked){
    try{
-    webData=await tavilySearch(query);
-    if(!getStoredSecret("myai.searchKey"))toast("已使用 Tavily 免費免金鑰搜尋模式。");
+    webData=profile.cloud?await cloudTavilySearch(query):await tavilySearch(query);
+    if(profile.cloud||!getStoredSecret("myai.searchKey"))toast("已使用 Tavily 免費免金鑰搜尋模式。");
    }catch(e){
-    searchWarning="（Tavily 網路搜尋失敗："+e.message+"）";
-    const opened=window.open("https://duckduckgo.com/?q="+encodeURIComponent(query),"_blank","noopener");
-    if(!opened)searchWarning+=" 也可手動開啟 DuckDuckGo 搜尋。";
+    searchWarning="（網路搜尋失敗："+e.message+"）";
    }
   }
   if(db.settings.memoryCloudEnabled){
