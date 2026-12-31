@@ -18,6 +18,30 @@
 - 選用 Tavily 網路搜尋；未設定搜尋金鑰時會開啟外部搜尋頁，不會冒稱已完成網路查證
 - 手機／桌面響應式介面、PWA 安裝與離線介面快取
 
+
+## 雲端網路知識庫（Supabase）
+
+雲端知識庫由 Supabase PostgreSQL、RLS、全文檢索與 Edge Function 組成。資料預設私人；資料表預留 public visibility 供日後分享，不會自動公開任何文章。
+
+### 功能與限制
+
+- 可新增 RSS／Atom、Sitemap 或公開網頁網址；新增後立即首次同步。
+- 背景排程每 5 分鐘掃描到期來源；來源可設定至少 5 分鐘間隔、暫停或立即同步。
+- 網頁擷取遵守來源的 robots.txt，僅接受 HTTP/HTTPS 公開網址，阻擋常見內網／本機位址及重新導向到內網的請求。
+- 一般網站每次最多擷取首頁及少量同網域連結；RSS／Sitemap 每輪有頁數上限。這是「追蹤你加入的公開來源」，不是無邊界抓取整個網際網路。
+- 文章保留原始網址、標題、摘要及擷取時間；資料以 URL 去重並用 SHA-256 偵測內容變更。
+- 目前使用 PostgreSQL 全文搜尋。embedding 欄位已預留，真正的語意向量搜尋需再設定 embedding 模型服務及金鑰。
+- 使用者以 Supabase Email OTP 登入；每位使用者的來源與私有文件由 RLS 隔離。只有使用者主動把文件改為 public 才可公開讀取。
+
+### 部署步驟
+
+1. 建立 Supabase 專案（建議 Asia Pacific Singapore），執行 `supabase/migrations/202612310001_knowledge_hub.sql`。
+2. 部署 `supabase/functions/knowledge-hub/index.ts`，函式需保留 JWT 自訂驗證（部署工具設定 verify_jwt=false，函式本身會驗證 Supabase access token；排程請求另驗證 Vault secret）。
+3. 執行 `supabase/migrations/202612310002_knowledge_scheduler.sql`，再以 service role 執行 `select public.schedule_knowledge_polling('<SUPABASE_PROJECT_URL>');`。
+4. 將 Supabase Project URL 與 publishable key 寫入 `cloud-config.js`；絕不可把 service_role key 放進 GitHub 或瀏覽器。
+5. 在 Supabase Authentication > URL Configuration 設定 Site URL 為 `https://wish0214ox-beep.github.io/-/`，並加入此 URL 到 Redirect URLs。
+6. 確認 GitHub Pages 部署成功後，進入「知識文件」>「網路資料庫」，用電子郵件登入並新增來源。
+
 ## 發布到 GitHub Pages
 
 已加入 GitHub Actions 部署工作流程：`.github/workflows/deploy-pages.yml`。
