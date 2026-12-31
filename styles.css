@@ -157,3 +157,14 @@ main > section.utility-view:not([hidden]):not([aria-hidden="true"]){
 .cloud-doc-meta{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:7px}
 .cloud-tag{font-size:9px;color:#b8c8ff;background:#9eacff18;border:1px solid #9eacff33;border-radius:20px;padding:3px 7px}
 .cloud-document .cloud-actions button[data-doc-visibility]{color:#9de6d7;border-color:#69d9c455}
+
+
+/* Owner-only shared AI core controls */
+.core-admin-panel{margin:18px 0;padding:18px;border:1px solid #b6a3ff66;border-radius:14px;background:linear-gradient(145deg,#28213d,#151b2c)}
+.core-admin-panel h3{font-size:17px;margin:7px 0}.core-admin-panel>p{font-size:11px;line-height:1.6;color:var(--muted)}
+.core-admin-panel label{display:grid;gap:6px;margin:10px 0;color:var(--muted);font-size:10px}
+.core-admin-panel input,.core-admin-panel textarea{width:100%;box-sizing:border-box;background:#0d1522;color:var(--text);border:1px solid var(--line);border-radius:9px;padding:10px;font:inherit;font-size:11px;resize:vertical}
+.core-admin-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.core-admin-actions{display:flex;justify-content:flex-end;gap:8px;flex-wrap:wrap;margin-top:12px}
+.core-admin-actions button{border:1px solid var(--line);border-radius:8px;padding:9px 13px}
+@media(max-width:520px){.core-admin-grid{grid-template-columns:1fr}.core-admin-panel{padding:13px}}
