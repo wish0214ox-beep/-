@@ -38,7 +38,7 @@ async function loadImageData(imageId){
 let toastTimer=null,busy=false,pendingImages=[],recognition=null,db=loadDB();
 
 function freshDB(){
- return {settings:{aiName:"微醺",systemPrompt:defaultSystem,activeProfileId:"",compareProfileId:""},profiles:[],chats:[],activeId:"",memories:[],documents:[]};
+ return {settings:{aiName:"微醺",systemPrompt:defaultSystem,activeProfileId:"",compareProfileId:"",memoryCloudEnabled:false,memoryUserId:""},profiles:[],chats:[],activeId:"",memories:[],documents:[]};
 }
 function loadDB(){
  let raw=null;
@@ -174,10 +174,10 @@ function renderMemories(){
  db.memories.forEach((m,i)=>{
   const card=document.createElement("div");card.className="item";
   const p=document.createElement("p");p.textContent=m.text||m;
-  const meta=document.createElement("small");meta.textContent=m.createdAt?formatDate(m.createdAt):"已保存";
+  const meta=document.createElement("small");meta.textContent=(m.createdAt?formatDate(m.createdAt):"已保存")+(m.mem0SubmittedAt?" · 已送交雲端":" · 本機");
   const wrap=document.createElement("div");wrap.append(p,meta);
-  const edit=document.createElement("button");edit.textContent="編輯";edit.onclick=()=>{const val=prompt("編輯這則記憶",p.textContent);if(val&&val.trim()){db.memories[i]={text:val.trim(),createdAt:Date.now()};saveDB();renderMemories();renderContextChips();}};
-  const del=document.createElement("button");del.textContent="刪除";del.onclick=()=>{db.memories.splice(i,1);saveDB();renderMemories();renderContextChips();};
+  const edit=document.createElement("button");edit.textContent="編輯";edit.onclick=()=>{const val=prompt("編輯這則記憶",p.textContent);if(val&&val.trim()){const updated={...(typeof m==="object"?m:{}),id:m.id||uid(),text:val.trim(),createdAt:Date.now()};delete updated.mem0SubmittedAt;delete updated.mem0UserId;delete updated.mem0EventId;db.memories[i]=updated;saveDB();renderMemories();renderContextChips();if(db.settings.memoryCloudEnabled&&memoryApiKey())pushMemoryRecordToCloud(updated).catch(e=>toast("已修改本機記憶；雲端同步失敗："+e.message));}};
+  const del=document.createElement("button");del.textContent="刪除";del.onclick=()=>{if(m.mem0SubmittedAt&&!confirm("這則記憶已送交 Mem0。此操作只刪除本機副本，不會刪除雲端記憶。仍要繼續嗎？"))return;db.memories.splice(i,1);saveDB();renderMemories();renderContextChips();};
   card.append(wrap,edit,del);list.append(card);
  });
 }
@@ -212,12 +212,15 @@ function populateSettings(){
  $("aiName").value=db.settings.aiName||"微醺";
  $("systemPrompt").value=db.settings.systemPrompt||defaultSystem;
  $("searchKey").value=sessionStorage.getItem("myai.searchKey")||"";
+ $("memoryApiKey").value=sessionStorage.getItem("myai.memoryApiKey")||"";
+ $("memoryCloudEnabled").checked=!!db.settings.memoryCloudEnabled;
+ $("memoryUserId").value=db.settings.memoryUserId||("wx-"+uid());
  const select=$("profileSelect");select.replaceChildren();
  db.profiles.forEach(p=>{const o=document.createElement("option");o.value=p.id;o.textContent=p.name;select.append(o);});
  if(db.profiles.length){select.value=db.settings.activeProfileId||db.profiles[0].id;loadProfileFields(select.value);}
  else{select.value="";$("profileName").value="";$("apiBase").value="";$("modelId").value="";$("apiKey").value="";}
  populateCompareSelect();
- $("settingsFeedback").textContent="API Key 只保存在目前分頁，不會匯出或寫進 GitHub。模型與搜尋請求會送到你指定的外部服務。";
+ $("settingsFeedback").textContent="模型、搜尋與記憶 API Key 只保存在目前分頁，不會匯出或寫進 GitHub。此靜態網站會從瀏覽器直接呼叫 Mem0；請使用專用金鑰，金鑰仍可能被本機瀏覽器開發者工具檢視。";
 }
 function loadProfileFields(profileId){
  const p=db.profiles.find(x=>x.id===profileId);
@@ -273,12 +276,17 @@ function deleteProfile(){
  saveDB();populateSettings();renderModelSelect();updateConnection(false);
 }
 function saveAppSettings(){
+ const aiName=$("aiName").value.trim()||"微醺",systemPrompt=$("systemPrompt").value.trim()||defaultSystem;
+ const compareId=$("compareProfile").value||"",sk=$("searchKey").value.trim(),mk=$("memoryApiKey").value.trim();
+ const memoryEnabled=$("memoryCloudEnabled").checked;
+ const memoryUserId=$("memoryUserId").value.trim()||("wx-"+uid());
  if(normalizeBase($("apiBase").value))saveProfile();
- db.settings.aiName=$("aiName").value.trim()||"微醺";
- db.settings.systemPrompt=$("systemPrompt").value.trim()||defaultSystem;
- db.settings.compareProfileId=$("compareProfile").value||"";
- const sk=$("searchKey").value.trim();if(sk)sessionStorage.setItem("myai.searchKey",sk);else sessionStorage.removeItem("myai.searchKey");
- saveDB();$("settingsModal").hidden=true;renderAll();toast("微醺設定已儲存");
+ db.settings.aiName=aiName;db.settings.systemPrompt=systemPrompt;db.settings.compareProfileId=compareId;
+ db.settings.memoryCloudEnabled=memoryEnabled;db.settings.memoryUserId=memoryUserId;
+ if(sk)sessionStorage.setItem("myai.searchKey",sk);else sessionStorage.removeItem("myai.searchKey");
+ if(mk)sessionStorage.setItem("myai.memoryApiKey",mk);else sessionStorage.removeItem("myai.memoryApiKey");
+ saveDB();$("settingsModal").hidden=true;renderAll();
+ toast(memoryEnabled&&!mk?"設定已儲存；請重新開啟設定填入 Mem0 API Key。":"微醺設定已儲存");
 }
 function tokenize(text){return String(text||"").toLowerCase().split(/[^\p{L}\p{N}_]+/u).filter(t=>t.length>1).slice(0,80);}
 function scoreText(text,terms){
@@ -306,10 +314,60 @@ async function tavilySearch(query){
  const data=await response.json();
  return {answer:data.answer||"",results:(data.results||[]).slice(0,5).map(r=>({title:r.title||r.url,url:r.url,content:r.content||""}))};
 }
-function buildSystem(query,webData){
+function memoryApiKey(){return (sessionStorage.getItem("myai.memoryApiKey")||"").trim();}
+function memoryUserId(){if(!db.settings.memoryUserId){db.settings.memoryUserId="wx-"+uid();saveDB();}return db.settings.memoryUserId;}
+async function mem0Request(path,payload,key){
+ const apiKey=(key||memoryApiKey()).trim();if(!apiKey)throw new Error("尚未設定 Mem0 API Key。");
+ const response=await fetch("https://api.mem0.ai"+path,{method:"POST",headers:{"Content-Type":"application/json","Accept":"application/json","Authorization":"Token "+apiKey},body:JSON.stringify(payload),signal:AbortSignal.timeout(30000)});
+ if(!response.ok)throw new Error("Mem0 HTTP "+response.status+"："+(await response.text()).slice(0,220));
+ return await response.json();
+}
+async function mem0SaveMemory(value,key,userId){
+ const textValue=String(value||"").trim();if(!textValue)throw new Error("記憶內容不能空白");
+ return await mem0Request("/v3/memories/add/",{user_id:userId||memoryUserId(),messages:[{role:"user",content:textValue}],metadata:{source:"microdrunk-manual-memory"}},key);
+}
+async function mem0Search(query){
+ if(!db.settings.memoryCloudEnabled)return [];
+ const key=memoryApiKey();if(!key)throw new Error("尚未設定 Mem0 API Key");
+ const data=await mem0Request("/v3/memories/search/",{query:String(query||"").slice(0,1000),filters:{user_id:memoryUserId()},top_k:6},key);
+ return (data.results||[]).map(x=>String(x.memory||"").trim()).filter(Boolean).slice(0,6);
+}
+async function pushMemoryRecordToCloud(item,key,userId){
+ const result=await mem0SaveMemory(item.text||item,key,userId);
+ item.mem0SubmittedAt=Date.now();item.mem0UserId=userId||memoryUserId();item.mem0EventId=result.event_id||"";
+ saveDB();renderMemories();
+ return result;
+}
+async function testMemoryApi(){
+ const button=$("testMemoryApi"),key=$("memoryApiKey").value.trim(),userId=$("memoryUserId").value.trim()||("wx-"+uid());
+ if(!key){$("settingsFeedback").textContent="請先填入 Mem0 API Key。";return;}
+ button.disabled=true;$("settingsFeedback").textContent="正在測試 Mem0 記憶搜尋 API…";
+ try{
+  const data=await mem0Request("/v3/memories/search/",{query:"Micro Drunk connection test",filters:{user_id:userId},top_k:1},key);
+  $("settingsFeedback").textContent="Mem0 API 連線成功。此使用者目前找到 "+((data.results||[]).length)+" 則相關記憶。按「完成」保存金鑰與設定。";
+ }catch(e){$("settingsFeedback").textContent="Mem0 API 連線失敗："+e.message+"。請確認 API Key、網路與服務是否允許瀏覽器跨來源存取（CORS）。";}
+ finally{button.disabled=false;}
+}
+async function syncLocalMemories(){
+ const button=$("syncMemories"),key=$("memoryApiKey").value.trim()||memoryApiKey(),userId=$("memoryUserId").value.trim()||memoryUserId();
+ if(!key){$("settingsFeedback").textContent="請先填入 Mem0 API Key。";return;}
+ if(!$("memoryCloudEnabled").checked){$("settingsFeedback").textContent="請先勾選「啟用雲端記憶保存與檢索」。";return;}
+ button.disabled=true;sessionStorage.setItem("myai.memoryApiKey",key);db.settings.memoryUserId=userId;db.settings.memoryCloudEnabled=true;saveDB();
+ const pending=db.memories.filter(m=>!(m.mem0SubmittedAt&&m.mem0UserId===userId));
+ if(!pending.length){$("settingsFeedback").textContent="本機記憶已全部送交此 Mem0 使用者 ID。";button.disabled=false;return;}
+ let success=0,failed=0;
+ for(const item of pending){
+  try{await pushMemoryRecordToCloud(item,key,userId);success++;}
+  catch(e){failed++;$("settingsFeedback").textContent="同步進度 "+success+"/"+pending.length+"；失敗："+e.message;}
+ }
+ $("settingsFeedback").textContent="記憶同步完成：成功送交 "+success+" 則，失敗 "+failed+" 則。Mem0 會在雲端非同步整理記憶。";
+ button.disabled=false;
+}
+function buildSystem(query,webData,cloudMemories){
  let prompt=(db.settings.systemPrompt||defaultSystem)+"\n\n"+(modePrompts[$("mode").value]||modePrompts.general);
  const memories=relevantMemories(query);
  if(memories.length)prompt+="\n\n與本次問題最相關的使用者記憶（僅供個人化，不得當成外部事實）：\n- "+memories.join("\n- ");
+ if(Array.isArray(cloudMemories)&&cloudMemories.length)prompt+="\n\nMem0 雲端記憶檢索結果（作為使用者個人背景參考；若與使用者最新說明衝突，以最新說明為準）：\n- "+cloudMemories.join("\n- ");
  const documents=retrieveDocuments(query);
  if(documents)prompt+="\n\n知識庫檢索片段（優先引用文件名稱；資料不足請明確說明）：\n"+documents;
  if(webData){
@@ -372,7 +430,7 @@ async function handleAttachments(fileList){
  }
  renderImagePreview();renderContextChips();
 }
-async function buildApiMessages(chat,query,fallbackImages,webData,profile){
+async function buildApiMessages(chat,query,fallbackImages,webData,profile,cloudMemories){
  const recent=[];
  for(const m of chat.messages.slice(-36)){
   let messageContent=m.content;
@@ -395,7 +453,7 @@ async function buildApiMessages(chat,query,fallbackImages,webData,profile){
    last.content=parts;
   }
  }
- return [{role:"system",content:buildSystem(query,webData)},...recent];
+ return [{role:"system",content:buildSystem(query,webData,cloudMemories)},...recent];
 }
 async function callChat(profile,messages,stream,updateFn){
  if(!profile||!profile.apiBase)throw new Error("尚未設定模型 API。");
@@ -442,7 +500,7 @@ async function sendMessage(text){
  chat.messages.push(userMessage);if(chat.messages.filter(m=>m.role==="user").length===1)chat.title=query.slice(0,30)||"圖片分析";
  chat.updatedAt=Date.now();saveDB();
  pendingImages=[];renderImagePreview();renderContextChips();$("prompt").value="";renderChat();setBusy(true);
- let webData=null,searchWarning="";
+ let webData=null,searchWarning="",memoryWarning="",cloudMemories=[];
  try{
   if($("webSearchToggle").checked){
    const key=sessionStorage.getItem("myai.searchKey");
@@ -453,11 +511,15 @@ async function sendMessage(text){
     if(!opened)searchWarning+=" 請允許瀏覽器開啟新分頁。";
    }
   }
-  let apiMessages=await buildApiMessages(chat,query,images,webData,profile);
+  if(db.settings.memoryCloudEnabled){
+   if(memoryApiKey()){try{cloudMemories=await mem0Search(query);}catch(e){memoryWarning="（雲端記憶讀取失敗："+e.message+"）";}}
+   else memoryWarning="（雲端記憶已啟用，但尚未設定本分頁的 Mem0 API Key。）";
+  }
+  let apiMessages=await buildApiMessages(chat,query,images,webData,profile,cloudMemories);
   const assistant={role:"assistant",content:"",time:Date.now(),modelName:profile.name};
   chat.messages.push(assistant);
   const answer=await callChat(profile,apiMessages,true,value=>{assistant.content=value;const last=$("messages").lastElementChild;if(last){const b=last.querySelector(".bubble");if(b)b.textContent=value;}$("thread").scrollTop=$("thread").scrollHeight;});
-  assistant.content=answer+(searchWarning?"\n\n"+searchWarning:"");assistant.time=Date.now();
+  assistant.content=answer+(searchWarning?"\n\n"+searchWarning:"")+(memoryWarning?"\n\n"+memoryWarning:"");assistant.time=Date.now();
   saveDB();renderChat();updateConnection(true,profile.name);
   const secondId=db.settings.compareProfileId;
   if(secondId&&secondId!==profile.id){
@@ -466,7 +528,7 @@ async function sendMessage(text){
     const secondMessage={role:"assistant",content:"第二模型正在交叉檢查…",time:Date.now(),modelName:second.name};
     chat.messages.push(secondMessage);saveDB();renderChat();
     try{
-     const secondMessages=await buildApiMessages({messages:chat.messages.slice(0,-1)},query,fallbackImages,webData,second);
+     const secondMessages=await buildApiMessages({messages:chat.messages.slice(0,-1)},query,fallbackImages,webData,second,cloudMemories);
      secondMessages[0].content+="\\n\\n請以獨立的第二模型角度檢查前一個模型的答案，指出正確之處、錯誤風險與遺漏；不要為了附和而照抄。";
      secondMessage.content=await callChat(second,secondMessages,false,null);
      secondMessage.time=Date.now();
@@ -483,8 +545,12 @@ async function sendMessage(text){
 }
 function addMemory(text){
  const value=String(text||"").trim();if(!value)return;
- db.memories.unshift({text:value.slice(0,1000),createdAt:Date.now()});
- db.memories=db.memories.slice(0,200);saveDB();renderMemories();renderContextChips();toast("已保存到個人記憶");
+ const item={id:uid(),text:value.slice(0,1000),createdAt:Date.now()};
+ db.memories.unshift(item);db.memories=db.memories.slice(0,200);saveDB();renderMemories();renderContextChips();toast("已保存到本機記憶");
+ if(db.settings.memoryCloudEnabled){
+  if(memoryApiKey())pushMemoryRecordToCloud(item).then(()=>toast("記憶已同步到 Mem0 雲端")).catch(e=>toast("本機已保存；雲端同步失敗："+e.message));
+  else toast("本機已保存；請在設定填入 Mem0 API Key 後同步");
+ }
 }
 function copyText(text){
  if(navigator.clipboard?.writeText){navigator.clipboard.writeText(text).then(()=>toast("已複製")).catch(()=>toast("無法存取剪貼簿，請手動選取"));}
@@ -541,6 +607,7 @@ function initEvents(){
  $("closeSettings").onclick=()=>$("settingsModal").hidden=true;
  $("testConnection").onclick=testConnection;$("saveProfile").onclick=saveProfile;$("newProfile").onclick=newProfile;$("deleteProfile").onclick=deleteProfile;
  $("saveSettings").onclick=saveAppSettings;
+ $("testMemoryApi").onclick=testMemoryApi;$("syncMemories").onclick=syncLocalMemories;
  $("profileSelect").onchange=()=>loadProfileFields($("profileSelect").value);
  $("activeModel").onchange=()=>{db.settings.activeProfileId=$("activeModel").value;saveDB();const p=currentProfile();updateConnection(false,p?.name);};
  $("compareProfile").onchange=()=>{db.settings.compareProfileId=$("compareProfile").value;saveDB();};
@@ -560,6 +627,7 @@ function initEvents(){
 }
 function boot(){
  initEvents();
+ if(!db.settings.memoryUserId)db.settings.memoryUserId="wx-"+uid();
  if(!db.chats.length)newChat();else{if(!activeChat())db.activeId=db.chats[0].id;renderAll();}
  populateCompareSelect();renderModelSelect();
  const p=currentProfile();updateConnection(false,p?.name);
