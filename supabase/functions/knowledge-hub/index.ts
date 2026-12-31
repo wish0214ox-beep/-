@@ -75,13 +75,31 @@ function htmlInfo(html:string,url:string){
  return {title,excerpt:(desc||content).slice(0,3500),content,links};
 }
 async function hash(s:string){const b=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(s));return [...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,"0")).join("");}
+function analyzeKnowledge(title:string,excerpt:string,content:string){
+ const raw=(title+" "+excerpt+" "+content).toLowerCase();
+ const rules:[string,string[]][]=[
+  ["人工智慧",["artificial intelligence","machine learning","deep learning","llm","大型語言模型","人工智慧","生成式","神經網路","機器學習"]],
+  ["資安",["cybersecurity","security","vulnerability","cve-","資安","網路安全","漏洞","駭客","惡意程式"]],
+  ["科技",["technology","software","programming","developer","github","open source","科技","軟體","程式","開源","開發者"]],
+  ["財經",["finance","economy","market","stock","investment","財經","經濟","股市","投資","金融"]],
+  ["科學研究",["research","study","paper","arxiv","experiment","研究","論文","實驗","科學"]],
+  ["太空",["nasa","space","astronomy","planet","satellite","太空","航太","衛星","天文","火星"]],
+  ["國際",["world","international","government","election","外交","國際","政治","政府","選舉"]],
+  ["生活文化",["culture","health","lifestyle","travel","food","文化","生活","健康","旅遊","美食"]]
+ ];
+ const matched=rules.filter(([,words])=>words.some(w=>raw.includes(w))).map(([name])=>name);
+ const category=matched[0]||"綜合資訊";
+ const sentences=(excerpt+" "+content).replace(/\s+/g," ").split(/(?<=[。！？.!?])\s*/).map(s=>s.trim()).filter(s=>s.length>=24);
+ const summary=sentences.slice(0,2).join(" ").slice(0,420)||(excerpt||content||title).slice(0,240);
+ return {category,summary,tags:matched.slice(0,5),summary_method:"extractive-v1",analyzed_at:new Date().toISOString()};
+}
 async function saveDoc(owner:string,source:string,x:any){
  const canonical=safeUrl(x.url).toString(),content=String(x.content||x.excerpt||"").slice(0,12000),title=String(x.title||canonical).slice(0,500),excerpt=String(x.excerpt||content).slice(0,3500);
  if(!content.trim()&&!title.trim())return "skipped";
- const digest=await hash(title+"\n"+excerpt+"\n"+content);
+ const digest=await hash(title+"\n"+excerpt+"\n"+content),analysis=analyzeKnowledge(title,excerpt,content);
  const {data:old,error:look}=await db.from("knowledge_documents").select("id,content_hash").eq("owner_id",owner).eq("canonical_url",canonical).maybeSingle();
  if(look)throw look;if(old?.content_hash===digest)return "unchanged";
- const {error}=await db.from("knowledge_documents").upsert({owner_id:owner,source_id:source,canonical_url:canonical,url:canonical,title,excerpt,content,content_hash:digest,published_at:x.published_at||null,fetched_at:new Date().toISOString(),visibility:"private",metadata:{crawler:"myai-knowledge-hub",v:1}},{onConflict:"owner_id,canonical_url"});
+ const {error}=await db.from("knowledge_documents").upsert({owner_id:owner,source_id:source,canonical_url:canonical,url:canonical,title,excerpt,content,content_hash:digest,published_at:x.published_at||null,fetched_at:new Date().toISOString(),visibility:"private",metadata:{crawler:"myai-knowledge-hub",v:2,...analysis}},{onConflict:"owner_id,canonical_url"});
  if(error)throw error;return old?"updated":"added";
 }
 async function syncSource(source:any,owner:string){
@@ -121,7 +139,7 @@ async function action(name:string,p:any,owner:string|null){
  }
  if(!owner)throw new Error("請先登入雲端知識庫。");
  if(name==="list_sources"){const {data,error}=await db.from("knowledge_sources").select("id,url,title,source_type,active,poll_interval_minutes,last_fetched_at,next_fetch_at,last_status,last_error,created_at").eq("owner_id",owner).order("created_at",{ascending:false});if(error)throw error;return {sources:data||[]};}
- if(name==="list_documents"){const {data,error}=await db.from("knowledge_documents").select("id,source_id,title,url,excerpt,published_at,fetched_at,visibility").eq("owner_id",owner).order("fetched_at",{ascending:false}).limit(30);if(error)throw error;return {documents:data||[]};}
+ if(name==="list_documents"){const {data,error}=await db.from("knowledge_documents").select("id,source_id,title,url,excerpt,published_at,fetched_at,visibility,metadata").eq("owner_id",owner).order("fetched_at",{ascending:false}).limit(30);if(error)throw error;return {documents:data||[]};}
  if(name==="add_source"){
   const u=safeUrl(String(p.url||"")),url=u.toString();
   const {data,error}=await db.from("knowledge_sources").insert({owner_id:owner,url,normalized_url:url,title:u.hostname,source_type:["auto","rss","sitemap","page"].includes(p.source_type)?p.source_type:"auto",poll_interval_minutes:Math.max(5,Math.min(1440,Number(p.poll_interval_minutes)||5)),next_fetch_at:new Date().toISOString()}).select("*").single();
@@ -132,7 +150,7 @@ async function action(name:string,p:any,owner:string|null){
  if(name==="sync_all"){const {data,error}=await db.from("knowledge_sources").select("*").eq("owner_id",owner).eq("active",true).order("next_fetch_at").limit(10);if(error)throw error;const results=[];for(const s of data||[])results.push(await syncSource(s,owner));return {processed:results.length,results};}
  if(name==="toggle_source"){const {data,error}=await db.from("knowledge_sources").update({active:!!p.active,next_fetch_at:new Date().toISOString(),updated_at:new Date().toISOString()}).eq("id",String(p.source_id||"")).eq("owner_id",owner).select("id,active").maybeSingle();if(error)throw error;if(!data)throw new Error("找不到來源");return {source:data};}
  if(name==="delete_source"){const {error}=await db.from("knowledge_sources").delete().eq("id",String(p.source_id||"")).eq("owner_id",owner);if(error)throw error;return {ok:true};}
- if(name==="search"){const q=String(p.query||"").trim().slice(0,300);if(!q)return {results:[]};const {data,error}=await db.rpc("search_knowledge_documents",{p_owner_id:owner,search_query:q,match_count:Math.max(1,Math.min(20,Number(p.limit)||10))});if(error)throw error;return {results:data||[]};}
+ if(name==="search"){const q=String(p.query||"").trim().slice(0,300);if(!q)return {results:[]};const {data,error}=await db.rpc("search_knowledge_documents",{p_owner_id:owner,search_query:q,match_count:Math.max(1,Math.min(20,Number(p.limit)||10))});if(error)throw error;const rows=data||[];if(!rows.length)return {results:[]};const ids=rows.map((x:any)=>x.document_id);const {data:meta,error:me}=await db.from("knowledge_documents").select("id,metadata").in("id",ids).eq("owner_id",owner);if(me)throw me;const byId=new Map((meta||[]).map((x:any)=>[x.id,x.metadata]));return {results:rows.map((x:any)=>({...x,metadata:byId.get(x.document_id)||{}}))};}
  throw new Error("不支援的操作。");
 }
 Deno.serve(async(req:Request)=>{
