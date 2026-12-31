@@ -16,6 +16,7 @@
     <button data-view="chat" class="selected">◈ <span>AI 對話</span></button>
     <button data-view="memory">✧ <span>個人記憶</span></button>
     <button data-view="knowledge">▤ <span>知識文件</span></button>
+    <button data-view="news">◉ <span>新聞中心</span></button>
     <button data-view="tasks">☷ <span>任務與筆記</span></button>
   </nav>
   <div class="section-label">最近對話 <button id="clearChats">清除</button></div>
@@ -70,6 +71,16 @@
   </div>
 </section>
 
+<section id="news" class="view utility-view" hidden>
+  <div class="utility-head"><div class="eyebrow">MYAI NEWS DESK</div><h2>新聞中心</h2><p>整理公開 RSS 新聞來源，提供繁體中文摘要、重要程度與查證狀態。摘要僅供快速理解，請點擊原始來源核實。</p></div>
+  <section class="news-toolbar">
+    <div class="news-toolbar-top"><div><strong>最新新聞</strong><small id="newsUpdatedAt">尚未載入</small></div><button id="newsRefresh" type="button" class="secondary">↻ 重新整理</button></div>
+    <div class="news-filters"><input id="newsSearch" type="search" placeholder="搜尋新聞標題或摘要…"><select id="newsCategory"><option value="">全部分類</option><option value="科技">科技</option><option value="國際">國際</option><option value="政治">政治</option><option value="財經">財經</option><option value="科學">科學</option><option value="健康">健康</option><option value="社會">社會</option><option value="其他">其他</option></select><select id="newsImportance"><option value="">全部重要程度</option><option value="高度關注">高度關注</option><option value="值得關注">值得關注</option><option value="一般">一般</option></select></div>
+    <p id="newsStatus" class="hint" aria-live="polite">正在準備新聞資料…</p>
+  </section>
+  <div id="newsFeed" class="news-feed"><p class="hint">新聞載入中…</p></div>
+  <p class="news-footnote">重要程度為自動規則評分，並非編輯部判斷；「尚未查證」表示微醺尚未完成獨立來源交叉核實。</p>
+</section>
 <section id="memory" class="view utility-view" hidden>
   <div class="utility-head"><div class="eyebrow">PERSONAL CONTEXT</div><h2>個人記憶</h2><p>只儲存你明確新增的偏好與背景。AI 會依問題關鍵字挑選相關記憶；你可以隨時修改或刪除。</p></div>
   <form id="memoryForm" class="inline-form"><input id="memoryText" maxlength="600" placeholder="例如：我偏好繁體中文，解說請分步驟並提供範例"><button type="submit">＋ 新增記憶</button></form>
