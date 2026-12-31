@@ -218,7 +218,7 @@ async function importTaiwanOpenDataIds(owner:string,startId:number,limit:number)
    const title=String(d.title||"").trim(),description=String(d.description||d.notes||"").trim();
    const publisher=String(d.publisher||d.organization||d.dataProvider||"").trim();
    const license=String(d.license||"").trim(),cost=String(d.cost||"").trim();
-   if(!title||(!/^(1|free|免費|政府資料開放授權)/i.test(license)&&license!==""))return null;
+   if(!title||!(license==="1"||/^(free|免費|政府資料開放授權)/i.test(license)))return null;
    if(cost&&!/^(free|免費|0)$/i.test(cost))return null;
    const dist=Array.isArray(d.distribution)?d.distribution:[];
    const resources=dist.map((x:any)=>String(x.resourceDownloadUrl||x.downloadURL||"")).filter(Boolean).slice(0,5);
