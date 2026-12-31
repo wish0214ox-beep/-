@@ -223,9 +223,9 @@ async function importTaiwanOpenDataIds(owner:string,startId:number,limit:number)
    const dist=Array.isArray(d.distribution)?d.distribution:[];
    const resources=dist.map((x:any)=>String(x.resourceDownloadUrl||x.downloadURL||"")).filter(Boolean).slice(0,5);
    const fields=String(d.fieldDescription||d.notes||"").trim();
-   const content=[title,description,fields,publisher?"資料提供機關："+publisher:"",license?"授權方式："+license:"",d.updateFrequency?"更新頻率："+String(d.updateFrequency):"",resources.length?"資料資源網址："+resources.join("；"):"","來源：政府資料開放平臺。此筆為官方資料集詮釋資料，實際資料請至原始頁面查閱。"].filter(Boolean).join("\\n").slice(0,12000);
+   const content=[title,description,fields,publisher?"資料提供機關："+publisher:"",license?"授權方式："+license:"",d.updateFrequency?"更新頻率："+String(d.updateFrequency):"",resources.length?"資料資源網址："+resources.join("；"):"","來源：政府資料開放平臺。此筆為官方資料集詮釋資料，實際資料請至原始頁面查閱。"].filter(Boolean).join("\n").slice(0,12000);
    const page="https://data.gov.tw/dataset/"+(d.datasetId||id);
-   return {owner_id:owner,source_id:source.id,canonical_url:page,url:page,title,excerpt:content.slice(0,3500),content,content_hash:await hash(title+"\\n"+content),visibility:"public",language:"zh",metadata:{crawler:"myai-knowledge-hub",v:2,category:"政府開放資料",tags:["政府資料","開放資料",publisher].filter(Boolean),summary:description.slice(0,420)||title,summary_method:"catalog-metadata",source_name:"政府資料開放平臺",source_url:catalogUrl,original_dataset_id:String(d.datasetId||id),original_resource_url:resources[0]||"",license,publisher,update_frequency:d.updateFrequency||null}});
+   return {owner_id:owner,source_id:source.id,canonical_url:page,url:page,title,excerpt:content.slice(0,3500),content,content_hash:await hash(title+"\n"+content),visibility:"public",language:"zh",metadata:{crawler:"myai-knowledge-hub",v:2,category:"政府開放資料",tags:["政府資料","開放資料",publisher].filter(Boolean),summary:description.slice(0,420)||title,summary_method:"catalog-metadata",source_name:"政府資料開放平臺",source_url:catalogUrl,original_dataset_id:String(d.datasetId||id),original_resource_url:resources[0]||"",license,publisher,update_frequency:d.updateFrequency||null}};
   }catch{return null;}
  }));
  const records=fetched.filter(Boolean) as any[];
