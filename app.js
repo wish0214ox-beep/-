@@ -81,7 +81,17 @@ function toast(message){
 }
 function activeChat(){return db.chats.find(c=>c.id===db.activeId);}
 function cloudProfile(){const cfg=window.MYAI_CLOUD_CONFIG||{};return cfg.supabaseUrl?{id:"cloud-public",name:"微醺雲端免費 AI",modelId:"gemini-3.5-flash-lite",apiBase:cfg.supabaseUrl.replace(/\/$/,"")+"/functions/v1/public-ai",cloud:true}:null;}
-function currentProfile(){if(db.settings.activeProfileId==="cloud-public")return cloudProfile();return db.profiles.find(p=>p.id===db.settings.activeProfileId)||db.profiles[0]||cloudProfile();}
+function currentProfile(){
+ const cloud=cloudProfile();
+ const selectedId=String(db.settings.activeProfileId||"").trim();
+ if(selectedId==="cloud-public")return cloud;
+ if(selectedId){
+  const selected=db.profiles.find(p=>p.id===selectedId);
+  if(selected)return selected;
+ }
+ // New visitors and installations without an explicit model choice use shared cloud AI.
+ return cloud||db.profiles[0]||null;
+}
 function profileKey(id){return "myai.apiKey."+id;}
 function getStoredSecret(key){
  try{
@@ -235,10 +245,14 @@ function renderDocuments(){
  });
 }
 function renderModelSelect(){
- const active=$("activeModel"),old=active.value;active.replaceChildren();
+ const active=$("activeModel");active.replaceChildren();
  const cloud=cloudProfile();if(cloud){const o=document.createElement("option");o.value=cloud.id;o.textContent=cloud.name;active.append(o);}
  db.profiles.forEach(p=>{const o=document.createElement("option");o.value=p.id;o.textContent=p.name+" · "+p.modelId;active.append(o);});
- active.value=db.settings.activeProfileId||old||(cloud?cloud.id:(db.profiles[0]?.id||""));
+ const savedId=String(db.settings.activeProfileId||"").trim();
+ const validSaved=savedId==="cloud-public"&&cloud || db.profiles.some(p=>p.id===savedId);
+ const defaultId=validSaved?savedId:(cloud?cloud.id:(db.profiles[0]?.id||""));
+ active.value=defaultId;
+ if(defaultId!==savedId){db.settings.activeProfileId=defaultId;saveDB();}
 }
 function renderAll(){renderChat();renderMemories();renderDocuments();renderTasks();renderNotes();}
 function showView(name){
