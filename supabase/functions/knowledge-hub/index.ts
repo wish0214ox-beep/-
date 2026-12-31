@@ -201,8 +201,9 @@ function csvVal(row:string[],headers:string[],patterns:RegExp[]){
  const i=headers.findIndex(h=>patterns.some(p=>p.test(h.toLowerCase().replace(/[\\s_()（）-]/g,""))));
  return i>=0?String(row[i]||"").trim():"";
 }
-async function importTaiwanOpenDataCatalog(owner:string,limit:number){
- const url="https://data.gov.tw/datasets/export/csv?order=pubdate&qs=&type=dataset&uid=";
+async function importTaiwanOpenDataCatalog(owner:string,limit:number,query:string){
+ const url="https://data.gov.tw/datasets/export/csv?order=pubdate&qs="+encodeURIComponent(query)+"&type=dataset&uid=";
+ if(!(await robotsAllowed(new URL(url))))throw new Error("政府資料開放平臺 robots.txt 不允許抓取此目錄。");
  const response=await getPublic(url);if(!response.ok)throw new Error("政府資料開放平臺目錄 HTTP "+response.status);
  const csv=(await response.text()).slice(0,18000000);
  const rows=parseCsvRows(csv);if(rows.length<2)throw new Error("政府資料目錄沒有回傳可用資料。");
@@ -234,10 +235,10 @@ async function importTaiwanOpenDataCatalog(owner:string,limit:number){
   const {error}=await db.from("knowledge_documents").upsert(batch,{onConflict:"owner_id,canonical_url"});if(error)throw error;
   added+=batch.filter(x=>!old.has(x.canonical_url)).length;
  }
- return {catalog_rows:rows.length-1,documents_processed:records.length,new_documents:added,source:"data.gov.tw",visibility:"public",sample_headers:headers.slice(0,12)};
+ return {catalog_rows:rows.length-1,documents_processed:records.length,new_documents:added,source:"data.gov.tw",query,visibility:"public",sample_headers:headers.slice(0,12)};
 }
 async function action(name:string,p:any,owner:string|null){
- if(name==="import_open_data_catalog"){return await importTaiwanOpenDataCatalog("6008e184-c1d2-4939-a130-73c02f549025",Math.max(1,Math.min(1400,Number(p.limit)||1200)));}
+ if(name==="import_open_data_catalog"){return await importTaiwanOpenDataCatalog("6008e184-c1d2-4939-a130-73c02f549025",Math.max(1,Math.min(150,Number(p.limit)||120)),String(p.q||"").slice(0,80));}
  if(name==="sync_due"){
   const {data,error}=await db.from("knowledge_sources").select("*").eq("active",true).lte("next_fetch_at",new Date().toISOString()).order("next_fetch_at").limit(6);if(error)throw error;
   const results=[];for(const s of data||[]){
