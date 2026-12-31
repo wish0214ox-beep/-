@@ -1,0 +1,85 @@
+(() => {
+"use strict";
+const cfg=window.MYAI_CLOUD_CONFIG||{},$=id=>document.getElementById(id);
+const endpoint=()=>cfg.supabaseUrl.replace(/\/$/,"")+"/functions/v1/knowledge-hub";
+let client=null,busy=false;
+const status=(m,bad=false)=>{const e=$("cloudStatus");if(e){e.textContent=m;e.dataset.state=bad?"error":"ok";}};
+const visible=(e,on)=>{if(e)e.hidden=!on;};
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const date=s=>s?new Date(s).toLocaleString("zh-TW"):"尚未同步";
+async function api(action,values={}){
+ const {data:{session}}=await client.auth.getSession();if(!session?.access_token)throw Error("登入已失效，請重新登入。");
+ const r=await fetch(endpoint(),{method:"POST",headers:{"Content-Type":"application/json","apikey":cfg.publishableKey,"Authorization":"Bearer "+session.access_token},body:JSON.stringify({action,...values})});
+ const d=await r.json().catch(()=>({}));if(!r.ok)throw Error(d.error||"雲端服務錯誤");return d;
+}
+async function busyRun(fn,msg){
+ if(busy)return;busy=true;const b=document.activeElement;if(b?.tagName==="BUTTON")b.disabled=true;status(msg);
+ try{await fn();}catch(e){status(e.message||String(e),true);}finally{busy=false;if(b?.isConnected)b.disabled=false;}
+}
+function sources(items){
+ const host=$("cloudSources");host.replaceChildren();
+ if(!items.length){host.innerHTML='<p class="hint">尚未加入來源。可貼上 RSS、Sitemap 或公開網站網址。</p>';return;}
+ for(const s of items){
+  const el=document.createElement("article");el.className="cloud-source";
+  el.innerHTML='<div class="cloud-source-head"><div><strong>'+esc(s.title||s.url)+'</strong><small>'+esc(s.url)+'</small></div><span class="cloud-pill">'+(s.active?"監控中":"已暫停")+'</span></div><small>最近同步：'+esc(date(s.last_fetched_at))+' · 每 '+s.poll_interval_minutes+' 分鐘檢查</small>'+
+   (s.last_error?'<p class="cloud-error">'+esc(s.last_error)+'</p>':'')+
+   '<div class="cloud-actions"><button type="button" data-act="sync" data-id="'+s.id+'">立即同步</button><button type="button" data-act="toggle" data-id="'+s.id+'" data-active="'+(!s.active)+'">'+(s.active?"暫停":"啟用")+'</button><button type="button" class="danger" data-act="delete" data-id="'+s.id+'">移除</button></div>';
+  host.append(el);
+ }
+}
+function docs(items,hostId="cloudDocuments"){
+ const host=$(hostId);host.replaceChildren();
+ if(!items.length){host.innerHTML='<p class="hint">目前沒有資料。加入來源後便會開始收集。</p>';return;}
+ for(const d of items){
+  const el=document.createElement("article");el.className="cloud-document";
+  el.innerHTML='<strong>'+esc(d.title||"未命名")+'</strong><p>'+esc((d.excerpt||"").slice(0,420))+'</p><a href="'+esc(d.url)+'" target="_blank" rel="noopener noreferrer">查看原始來源 ↗</a><small>'+esc(date(d.fetched_at))+'</small>';
+  host.append(el);
+ }
+}
+async function refresh(){
+ const [s,d]=await Promise.all([api("list_sources"),api("list_documents")]);
+ sources(s.sources||[]);docs(d.documents||[]);
+ $("cloudCounts").textContent=(s.sources||[]).length+" 個來源 · "+(d.documents||[]).length+" 篇近期資料";
+ status("雲端資料庫已連線");
+}
+function authState(user){
+ visible($("cloudLogin"),!user);visible($("cloudWorkspace"),!!user);visible($("cloudLogout"),!!user);
+ if(user){$("cloudUser").textContent=user.email||"已登入";refresh().catch(e=>status(e.message,true));}
+ else status("尚未登入雲端知識庫");
+}
+async function init(){
+ if(!$("cloudKnowledge"))return;
+ if(!cfg.supabaseUrl||!cfg.publishableKey||!window.supabase?.createClient){
+  status("等待雲端資料庫設定");$("cloudSetupHint").textContent="網路資料庫程式已寫入 GitHub；完成 Supabase 專案設定後即可登入使用。";
+  visible($("cloudLogin"),false);return;
+ }
+ client=window.supabase.createClient(cfg.supabaseUrl,cfg.publishableKey,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});
+ client.auth.onAuthStateChange((_event,session)=>authState(session?.user||null));
+ const {data:{session}}=await client.auth.getSession();authState(session?.user||null);
+ $("cloudLoginForm").onsubmit=e=>{e.preventDefault();busyRun(async()=>{
+  const {error}=await client.auth.signInWithOtp({email:$("cloudEmail").value.trim(),options:{emailRedirectTo:location.origin+location.pathname}});
+  if(error)throw error;status("登入連結已寄出，請開啟電子郵件完成登入。");
+ },"正在寄送登入連結…");};
+ $("cloudLogout").onclick=()=>busyRun(async()=>{const {error}=await client.auth.signOut();if(error)throw error;authState(null);},"正在登出…");
+ $("cloudSourceForm").onsubmit=e=>{e.preventDefault();busyRun(async()=>{
+  const d=await api("add_source",{url:$("cloudSourceUrl").value.trim(),source_type:$("cloudSourceType").value,poll_interval_minutes:Number($("cloudPollMinutes").value)||5});
+  $("cloudSourceUrl").value="";status(d.sync?.status==="success"?"來源已加入並完成首次同步。":"來源已加入；首次同步有錯誤，請查看來源狀態。");await refresh();
+ },"正在驗證來源並執行首次同步…");};
+ $("cloudRefresh").onclick=()=>busyRun(refresh,"正在重新整理…");
+ $("cloudSyncAll").onclick=()=>busyRun(async()=>{const d=await api("sync_all");status("同步完成，處理 "+d.processed+" 個來源。");await refresh();},"正在同步全部來源…");
+ $("cloudSearchForm").onsubmit=e=>{e.preventDefault();busyRun(async()=>{
+  const d=await api("search",{query:$("cloudSearchQuery").value,limit:15});docs(d.results||[],"cloudSearchResults");status("搜尋完成，找到 "+(d.results||[]).length+" 筆資料。");
+ },"正在搜尋資料庫…");};
+ $("cloudSources").onclick=e=>{
+  const b=e.target.closest("button[data-act]");if(!b)return;
+  busyRun(async()=>{
+   const id=b.dataset.id;
+   if(b.dataset.act==="sync"){const r=await api("sync_source",{source_id:id});if(r.status!=="success")status("同步失敗："+(r.error||"未知錯誤"),true);}
+   if(b.dataset.act==="toggle")await api("toggle_source",{source_id:id,active:b.dataset.active==="true"});
+   if(b.dataset.act==="delete"){if(!confirm("移除此來源及其收集文章？此動作無法復原。"))return;await api("delete_source",{source_id:id});}
+   await refresh();
+  },"正在處理資料來源…");
+ };
+}
+document.addEventListener("DOMContentLoaded",init);
+})();
