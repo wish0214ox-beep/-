@@ -83,9 +83,9 @@
     <p id="cloudSetupHint" class="hint">登入後即可管理你的雲端知識來源。文章會保留原始網址供查證。</p>
     <form id="cloudLoginForm" class="cloud-login" autocomplete="on">
       <input id="cloudEmail" type="email" required placeholder="你的電子郵件">
-      <button type="submit">寄送登入連結</button><button id="cloudLogout" type="button" class="secondary" hidden>登出</button>
-      <small id="cloudUser"></small>
+      <button type="submit">寄送登入連結</button>
     </form>
+    <div class="cloud-user-row"><small id="cloudUser"></small><button id="cloudLogout" type="button" class="secondary" hidden>登出</button></div>
     <div id="cloudWorkspace" hidden>
       <form id="cloudSourceForm" class="cloud-source-form">
         <input id="cloudSourceUrl" type="url" required placeholder="貼上 RSS、Sitemap 或網站網址">
