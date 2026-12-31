@@ -184,8 +184,60 @@ async function syncSource(source:any,owner:string){
   return {source_id:source.id,status:"failed",error:msg};
  }
 }
+
+function parseCsvRows(input:string){
+ const rows:string[][]=[];let row:string[]=[],field="",quoted=false;
+ for(let i=0;i<input.length;i++){const ch=input[i];
+  if(quoted){if(ch==='"'&&input[i+1]==='"'){field+='"';i++;}else if(ch==='"')quoted=false;else field+=ch;}
+  else if(ch==='"')quoted=true;
+  else if(ch===","){row.push(field);field="";}
+  else if(ch==="\\n"){row.push(field.replace(/\\r$/,""));if(row.some(x=>x.trim()))rows.push(row);row=[];field="";}
+  else field+=ch;
+ }
+ row.push(field.replace(/\\r$/,""));if(row.some(x=>x.trim()))rows.push(row);
+ return rows;
+}
+function csvVal(row:string[],headers:string[],patterns:RegExp[]){
+ const i=headers.findIndex(h=>patterns.some(p=>p.test(h.toLowerCase().replace(/[\\s_()（）-]/g,""))));
+ return i>=0?String(row[i]||"").trim():"";
+}
+async function importTaiwanOpenDataCatalog(owner:string,limit:number){
+ const url="https://data.gov.tw/datasets/export/csv?order=pubdate&qs=&type=dataset&uid=";
+ const response=await getPublic(url);if(!response.ok)throw new Error("政府資料開放平臺目錄 HTTP "+response.status);
+ const csv=(await response.text()).slice(0,18000000);
+ const rows=parseCsvRows(csv);if(rows.length<2)throw new Error("政府資料目錄沒有回傳可用資料。");
+ const headers=rows[0].map(x=>x.trim());
+ const {data:source,error:se}=await db.from("knowledge_sources").select("id,title,url").eq("owner_id",owner).eq("normalized_url",url).maybeSingle();
+ if(se)throw se;if(!source)throw new Error("找不到政府資料目錄來源。");
+ const records:any[]=[];
+ for(const row of rows.slice(1)){
+  const id=csvVal(row,headers,[/^datasetid$/,/^資料集識別碼$/,/^識別碼$/]);
+  const title=csvVal(row,headers,[/^title$/,/^資料集名稱$/,/^資料集標題$/]);
+  const description=csvVal(row,headers,[/^description$/,/^資料集描述$/,/^資料集說明$/]);
+  const publisher=csvVal(row,headers,[/^publisher$/,/^organization$/,/^資料提供機關$/,/^資料集提供機關$/,/^機關$/]);
+  const license=csvVal(row,headers,[/^license$/,/^授權方式$/,/^授權條款$/]);
+  const frequency=csvVal(row,headers,[/^updatefrequency$/,/^更新頻率$/]);
+  const resource=csvVal(row,headers,[/^resourcedownloadurl$/,/^downloadurl$/,/^資料下載網址$/,/^資料資源下載網址$/]);
+  if(!id||!title)continue;
+  const page="https://data.gov.tw/dataset/"+encodeURIComponent(id);
+  const content=[title,description,publisher?"資料提供機關："+publisher:"",license?"授權方式："+license:"",frequency?"更新頻率："+frequency:"",resource?"資料資源網址："+resource:"","來源：政府資料開放平臺。此筆為資料集目錄與詮釋資料，實際資料請至原始頁面查閱。"].filter(Boolean).join("\\n");
+  const digest=await hash(title+"\\n"+content);
+  records.push({owner_id:owner,source_id:source.id,canonical_url:page,url:page,title,excerpt:content.slice(0,3500),content:content.slice(0,12000),content_hash:digest,visibility:"public",language:"zh",metadata:{crawler:"myai-knowledge-hub",v:2,category:"政府開放資料",tags:["政府資料","開放資料",publisher].filter(Boolean),summary:description.slice(0,420)||title,summary_method:"catalog-metadata",source_name:"政府資料開放平臺",source_url:url,original_dataset_id:id,original_resource_url:resource,license,frequency,publisher}});
+  if(records.length>=limit)break;
+ }
+ if(!records.length)throw new Error("目錄欄位無法辨識；實際欄位："+headers.slice(0,30).join("、"));
+ let added=0;
+ for(let i=0;i<records.length;i+=100){
+  const batch=records.slice(i,i+100);
+  const {data:before,error:be}=await db.from("knowledge_documents").select("canonical_url").eq("owner_id",owner).in("canonical_url",batch.map(x=>x.canonical_url));
+  if(be)throw be;const old=new Set((before||[]).map((x:any)=>x.canonical_url));
+  const {error}=await db.from("knowledge_documents").upsert(batch,{onConflict:"owner_id,canonical_url"});if(error)throw error;
+  added+=batch.filter(x=>!old.has(x.canonical_url)).length;
+ }
+ return {catalog_rows:rows.length-1,documents_processed:records.length,new_documents:added,source:"data.gov.tw",visibility:"public",sample_headers:headers.slice(0,12)};
+}
 async function action(name:string,p:any,owner:string|null){
- if(name==="sync_due"){
+ if(name==="import_open_data_catalog"){if(!owner)throw new Error("缺少管理者身分");return await importTaiwanOpenDataCatalog(owner,Math.max(1,Math.min(1400,Number(p.limit)||1200)));}\n if(name==="sync_due"){
   const {data,error}=await db.from("knowledge_sources").select("*").eq("active",true).lte("next_fetch_at",new Date().toISOString()).order("next_fetch_at").limit(6);if(error)throw error;
   const results=[];for(const s of data||[]){
    const {data:allowed,error:limitError}=await db.rpc("consume_knowledge_rate_limit",{
@@ -235,7 +287,7 @@ Deno.serve(async(req:Request)=>{
   const p=await req.json(),name=String(p.action||"");let owner:string|null=null;
   const token=(req.headers.get("authorization")||"").replace(/^Bearer\s+/i,"");
   if(token){const {data,error}=await db.auth.getUser(token);if(error||!data.user)return reply({error:"登入已過期，請重新登入。"},401);owner=data.user.id;}
-  if(name==="sync_due"){const supplied=req.headers.get("x-knowledge-cron")||"";const {data,error}=await db.rpc("verify_knowledge_cron_secret",{provided_secret:supplied});if(error||data!==true)return reply({error:"排程驗證失敗"},401);}
+  if(name==="sync_due"||name==="import_open_data_catalog"){const supplied=req.headers.get("x-knowledge-cron")||"";const {data,error}=await db.rpc("verify_knowledge_cron_secret",{provided_secret:supplied});if(error||data!==true)return reply({error:"排程驗證失敗"},401);}
   else {
    if(!owner)return reply({error:"請先登入雲端知識庫。"},401);
    const expensive=["add_source","sync_source","sync_all"].includes(name);
