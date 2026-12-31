@@ -79,8 +79,36 @@ function toast(message){
 function activeChat(){return db.chats.find(c=>c.id===db.activeId);}
 function currentProfile(){return db.profiles.find(p=>p.id===db.settings.activeProfileId)||db.profiles[0]||null;}
 function profileKey(id){return "myai.apiKey."+id;}
+function getStoredSecret(key){
+ try{
+  const saved=localStorage.getItem(key);
+  if(saved)return saved;
+  const legacy=sessionStorage.getItem(key);
+  if(legacy){localStorage.setItem(key,legacy);sessionStorage.removeItem(key);return legacy;}
+  return "";
+ }catch(error){
+  try{return sessionStorage.getItem(key)||"";}catch{return "";}
+ }
+}
+function setStoredSecret(key,value){
+ const secret=String(value||"").trim();
+ try{
+  if(secret)localStorage.setItem(key,secret);else localStorage.removeItem(key);
+  try{sessionStorage.removeItem(key);}catch{}
+ }catch(error){
+  throw new Error("無法在此瀏覽器儲存 API Key。請確認網站儲存權限及可用空間。");
+ }
+}
+function clearStoredApiKeys(){
+ if(!confirm("確定清除這台裝置上微醺保存的所有模型、Tavily 與 Mem0 API Key？這不會刪除你的聊天、記憶或模型設定。"))return;
+ db.profiles.forEach(p=>{try{localStorage.removeItem(profileKey(p.id));}catch{}try{sessionStorage.removeItem(profileKey(p.id));}catch{}});
+ ["myai.searchKey","myai.memoryApiKey"].forEach(k=>{try{localStorage.removeItem(k);}catch{}try{sessionStorage.removeItem(k);}catch{}});
+ $("apiKey").value="";$("searchKey").value="";$("memoryApiKey").value="";
+ $("settingsFeedback").textContent="已清除這台裝置保存的所有 API Key；其他資料未受影響。";
+ toast("API Key 已清除");
+}
 function apiHeaders(profile){
- const key=(sessionStorage.getItem(profileKey(profile.id))||"").trim();
+ const key=(getStoredSecret(profileKey(profile.id))||"").trim();
  if(!key)throw new Error("尚未設定此模型的 API Key。請到「設定 → 模型管理」貼上服務商金鑰並按「儲存模型」；沒有金鑰時不會送出未授權請求。");
  return {"Content-Type":"application/json","Authorization":"Bearer "+key};
 }
@@ -211,8 +239,8 @@ function setBusy(on){busy=on;$("sendButton").disabled=on;$("thinking").hidden=!o
 function populateSettings(){
  $("aiName").value=db.settings.aiName||"微醺";
  $("systemPrompt").value=db.settings.systemPrompt||defaultSystem;
- $("searchKey").value=sessionStorage.getItem("myai.searchKey")||"";
- $("memoryApiKey").value=sessionStorage.getItem("myai.memoryApiKey")||"";
+ $("searchKey").value=getStoredSecret("myai.searchKey")||"";
+ $("memoryApiKey").value=getStoredSecret("myai.memoryApiKey")||"";
  $("memoryCloudEnabled").checked=!!db.settings.memoryCloudEnabled;
  $("memoryUserId").value=db.settings.memoryUserId||("wx-"+uid());
  const select=$("profileSelect");select.replaceChildren();
@@ -220,12 +248,12 @@ function populateSettings(){
  if(db.profiles.length){select.value=db.settings.activeProfileId||db.profiles[0].id;loadProfileFields(select.value);}
  else{select.value="";$("profileName").value="";$("apiBase").value="";$("modelId").value="";$("apiKey").value="";}
  populateCompareSelect();
- $("settingsFeedback").textContent="模型、搜尋與記憶 API Key 只保存在目前分頁，不會匯出或寫進 GitHub。此靜態網站會從瀏覽器直接呼叫 Mem0；請使用專用金鑰，金鑰仍可能被本機瀏覽器開發者工具檢視。";
+ $("settingsFeedback").textContent="API Key 會保存在這台裝置的瀏覽器 localStorage，關閉分頁後仍保留；不會匯出或寫進 GitHub。這不是加密保險箱，請只在個人可信任裝置使用。";
 }
 function loadProfileFields(profileId){
  const p=db.profiles.find(x=>x.id===profileId);
  $("profileName").value=p?p.name:"";$("apiBase").value=p?p.apiBase:"";$("modelId").value=p?p.modelId:"";
- $("apiKey").value=p?(sessionStorage.getItem(profileKey(p.id))||""):"";
+ $("apiKey").value=p?(getStoredSecret(profileKey(p.id))||""):"";
 }
 function populateCompareSelect(){
  const sel=$("compareProfile"),keep=db.settings.compareProfileId||"";sel.replaceChildren();
@@ -257,10 +285,10 @@ function saveProfile(){
  let profile=db.profiles.find(p=>p.id===$("profileSelect").value);
  if(!profile){profile={id:uid()};db.profiles.push(profile);}
  profile.name=name;profile.apiBase=apiBase;profile.modelId=modelId;
- const key=$("apiKey").value.trim();if(key)sessionStorage.setItem(profileKey(profile.id),key);else sessionStorage.removeItem(profileKey(profile.id));
+ const key=$("apiKey").value.trim();if(key)setStoredSecret(profileKey(profile.id),key);else setStoredSecret(profileKey(profile.id),"");
  db.settings.activeProfileId=profile.id;db.settings.compareProfileId=$("compareProfile").value;
  saveDB();populateSettings();renderModelSelect();updateConnection(false,name);
- $("settingsFeedback").textContent="模型設定已儲存。金鑰只存在此分頁；重新開啟瀏覽器後需重填。";
+ $("settingsFeedback").textContent="模型設定已儲存。API Key 已保存在這台裝置，關閉分頁後仍會保留。";
 }
 function newProfile(){
  $("profileSelect").value="";$("profileName").value="新模型";$("apiBase").value="";$("modelId").value="";$("apiKey").value="";
@@ -283,8 +311,8 @@ function saveAppSettings(){
  if(normalizeBase($("apiBase").value))saveProfile();
  db.settings.aiName=aiName;db.settings.systemPrompt=systemPrompt;db.settings.compareProfileId=compareId;
  db.settings.memoryCloudEnabled=memoryEnabled;db.settings.memoryUserId=memoryUserId;
- if(sk)sessionStorage.setItem("myai.searchKey",sk);else sessionStorage.removeItem("myai.searchKey");
- if(mk)sessionStorage.setItem("myai.memoryApiKey",mk);else sessionStorage.removeItem("myai.memoryApiKey");
+ if(sk)setStoredSecret("myai.searchKey",sk);else setStoredSecret("myai.searchKey","");
+ if(mk)setStoredSecret("myai.memoryApiKey",mk);else setStoredSecret("myai.memoryApiKey","");
  saveDB();$("settingsModal").hidden=true;renderAll();
  toast(memoryEnabled&&!mk?"設定已儲存；請重新開啟設定填入 Mem0 API Key。":"微醺設定已儲存");
 }
@@ -308,7 +336,7 @@ function retrieveDocuments(query){
  return chunks.slice(0,7).map(c=>"【"+c.name+"｜段落 "+c.index+"】\n"+c.text).join("\n\n").slice(0,18000);
 }
 async function tavilySearch(query,keyOverride){
- const key=String(keyOverride??sessionStorage.getItem("myai.searchKey")??"").trim();
+ const key=String(keyOverride??getStoredSecret("myai.searchKey")??"").trim();
  const headers={"Content-Type":"application/json"};
  if(key)headers.Authorization="Bearer "+key;
  else headers["X-Tavily-Access-Mode"]="keyless";
@@ -345,7 +373,7 @@ function webSourcesText(webData){
  if(!webData||!webData.results?.length)return "";
  return "\n\n網路搜尋來源（Tavily）\n"+webData.results.map((r,i)=>"["+(i+1)+"] "+r.title+"\n"+r.url+(r.publishedDate?"\n發布日期："+r.publishedDate:"")).join("\n\n");
 }
-function memoryApiKey(){return (sessionStorage.getItem("myai.memoryApiKey")||"").trim();}
+function memoryApiKey(){return (getStoredSecret("myai.memoryApiKey")||"").trim();}
 function memoryUserId(){if(!db.settings.memoryUserId){db.settings.memoryUserId="wx-"+uid();saveDB();}return db.settings.memoryUserId;}
 async function mem0Request(path,payload,key){
  const apiKey=(key||memoryApiKey()).trim();if(!apiKey)throw new Error("尚未設定 Mem0 API Key。");
@@ -383,7 +411,7 @@ async function syncLocalMemories(){
  const button=$("syncMemories"),key=$("memoryApiKey").value.trim()||memoryApiKey(),userId=$("memoryUserId").value.trim()||memoryUserId();
  if(!key){$("settingsFeedback").textContent="請先填入 Mem0 API Key。";return;}
  if(!$("memoryCloudEnabled").checked){$("settingsFeedback").textContent="請先勾選「啟用雲端記憶保存與檢索」。";return;}
- button.disabled=true;sessionStorage.setItem("myai.memoryApiKey",key);db.settings.memoryUserId=userId;db.settings.memoryCloudEnabled=true;
+ button.disabled=true;setStoredSecret("myai.memoryApiKey",key);db.settings.memoryUserId=userId;db.settings.memoryCloudEnabled=true;
  db.memories=db.memories.map(m=>typeof m==="string"?{id:uid(),text:m,createdAt:Date.now()}:m);saveDB();
  const pending=db.memories.filter(m=>!(m.mem0SubmittedAt&&m.mem0UserId===userId));
  if(!pending.length){$("settingsFeedback").textContent="本機記憶已全部送交此 Mem0 使用者 ID。";button.disabled=false;return;}
@@ -537,7 +565,7 @@ async function sendMessage(text){
   if($("webSearchToggle").checked){
    try{
     webData=await tavilySearch(query);
-    if(!sessionStorage.getItem("myai.searchKey"))toast("已使用 Tavily 免費免金鑰搜尋模式。");
+    if(!getStoredSecret("myai.searchKey"))toast("已使用 Tavily 免費免金鑰搜尋模式。");
    }catch(e){
     searchWarning="（Tavily 網路搜尋失敗："+e.message+"）";
     const opened=window.open("https://duckduckgo.com/?q="+encodeURIComponent(query),"_blank","noopener");
@@ -640,7 +668,7 @@ function initEvents(){
  $("closeSettings").onclick=()=>$("settingsModal").hidden=true;
  $("testConnection").onclick=testConnection;$("saveProfile").onclick=saveProfile;$("newProfile").onclick=newProfile;$("deleteProfile").onclick=deleteProfile;
  $("saveSettings").onclick=saveAppSettings;
- $("testMemoryApi").onclick=testMemoryApi;$("syncMemories").onclick=syncLocalMemories;$("testSearchApi").onclick=testTavilySearch;
+ $("testMemoryApi").onclick=testMemoryApi;$("syncMemories").onclick=syncLocalMemories;$("testSearchApi").onclick=testTavilySearch;$("clearApiKeys").onclick=clearStoredApiKeys;
  $("profileSelect").onchange=()=>loadProfileFields($("profileSelect").value);
  $("activeModel").onchange=()=>{db.settings.activeProfileId=$("activeModel").value;saveDB();const p=currentProfile();updateConnection(false,p?.name);};
  $("compareProfile").onchange=()=>{db.settings.compareProfileId=$("compareProfile").value;saveDB();};
@@ -656,7 +684,7 @@ function initEvents(){
  $("importBackup").onchange=async e=>{if(e.target.files[0])await importBackup(e.target.files[0]);e.target.value="";};
  $("menu").onclick=()=>{$("sidebar").classList.add("open");$("mobileScrim").hidden=false;};
  $("closeMenu").onclick=closeSidebar;$("mobileScrim").onclick=closeSidebar;
- $("webSearchToggle").onchange=e=>{if(e.target.checked&&!sessionStorage.getItem("myai.searchKey"))toast("已開啟網路搜尋；目前會使用 Tavily 免費免金鑰模式，流量有限。");};
+ $("webSearchToggle").onchange=e=>{if(e.target.checked&&!getStoredSecret("myai.searchKey"))toast("已開啟網路搜尋；目前會使用 Tavily 免費免金鑰模式，流量有限。");};
 }
 function boot(){
  initEvents();
