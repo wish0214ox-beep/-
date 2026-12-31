@@ -237,7 +237,8 @@ async function importTaiwanOpenDataCatalog(owner:string,limit:number){
  return {catalog_rows:rows.length-1,documents_processed:records.length,new_documents:added,source:"data.gov.tw",visibility:"public",sample_headers:headers.slice(0,12)};
 }
 async function action(name:string,p:any,owner:string|null){
- if(name==="import_open_data_catalog"){if(!owner)throw new Error("缺少管理者身分");return await importTaiwanOpenDataCatalog(owner,Math.max(1,Math.min(1400,Number(p.limit)||1200)));}\n if(name==="sync_due"){
+ if(name==="import_open_data_catalog"){if(!owner)throw new Error("缺少管理者身分");return await importTaiwanOpenDataCatalog(owner,Math.max(1,Math.min(1400,Number(p.limit)||1200)));}
+ if(name==="sync_due"){
   const {data,error}=await db.from("knowledge_sources").select("*").eq("active",true).lte("next_fetch_at",new Date().toISOString()).order("next_fetch_at").limit(6);if(error)throw error;
   const results=[];for(const s of data||[]){
    const {data:allowed,error:limitError}=await db.rpc("consume_knowledge_rate_limit",{
