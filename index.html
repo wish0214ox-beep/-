@@ -5,7 +5,7 @@
 <meta name="theme-color" content="#101522"><meta name="description" content="微醺 個人智慧助理：多模型、記憶、知識庫與語音">
 <title>微醺 個人智慧助理</title>
 <link rel="manifest" href="./manifest.webmanifest"><link rel="icon" href="./assets/icon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="./styles.css?v=12"><script defer src="./app.js"></script>
+<link rel="stylesheet" href="./styles.css?v=13"><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script><script defer src="./cloud-config.js"></script><script defer src="./app.js"></script><script defer src="./cloud-knowledge.js"></script>
 </head>
 <body>
 <div class="layout">
@@ -77,7 +77,32 @@
 </section>
 
 <section id="knowledge" class="view utility-view" hidden>
-  <div class="utility-head"><div class="eyebrow">YOUR KNOWLEDGE BASE</div><h2>知識文件</h2><p>加入 TXT、Markdown、PDF 或 DOCX。微醺 會依問題檢索相關段落，而不是每次把整份文件全部塞進提示詞。</p></div>
+  <div class="utility-head"><div class="eyebrow">YOUR KNOWLEDGE BASE</div><h2>知識文件</h2><p>本機文件與雲端網路知識分區管理。雲端資料預設私人，來源可暫停、重抓與移除。</p></div>
+  <section id="cloudKnowledge" class="cloud-panel">
+    <div class="cloud-panel-head"><div><div class="eyebrow">MYAI CLOUD KNOWLEDGE</div><h3>網路資料庫</h3><p>RSS／Atom、Sitemap 與公開網頁收集，預設每 5 分鐘檢查更新。</p></div><span id="cloudStatus" class="cloud-status" data-state="ok">初始化中…</span></div>
+    <p id="cloudSetupHint" class="hint">登入後即可管理你的雲端知識來源。文章會保留原始網址供查證。</p>
+    <form id="cloudLoginForm" class="cloud-login" autocomplete="on">
+      <input id="cloudEmail" type="email" required placeholder="你的電子郵件">
+      <button type="submit">寄送登入連結</button><button id="cloudLogout" type="button" class="secondary" hidden>登出</button>
+      <small id="cloudUser"></small>
+    </form>
+    <div id="cloudWorkspace" hidden>
+      <form id="cloudSourceForm" class="cloud-source-form">
+        <input id="cloudSourceUrl" type="url" required placeholder="貼上 RSS、Sitemap 或網站網址">
+        <select id="cloudSourceType" aria-label="來源類型"><option value="auto">自動辨識</option><option value="rss">RSS／Atom</option><option value="sitemap">Sitemap</option><option value="page">一般網站</option></select>
+        <select id="cloudPollMinutes" aria-label="檢查頻率"><option value="5">每 5 分鐘</option><option value="15">每 15 分鐘</option><option value="60">每小時</option><option value="360">每 6 小時</option><option value="1440">每天</option></select>
+        <button type="submit">＋ 加入來源</button>
+      </form>
+      <div class="cloud-toolbar"><span id="cloudCounts">載入中…</span><div><button id="cloudSyncAll" type="button">全部同步</button><button id="cloudRefresh" type="button" class="secondary">重新整理</button></div></div>
+      <div class="cloud-columns">
+        <section><h4>追蹤來源</h4><div id="cloudSources" class="cloud-list"></div></section>
+        <section><h4>最新收集資料</h4><div id="cloudDocuments" class="cloud-list"></div></section>
+      </div>
+      <form id="cloudSearchForm" class="cloud-search"><input id="cloudSearchQuery" type="search" placeholder="搜尋你的雲端知識…" required><button type="submit">搜尋資料庫</button></form>
+      <div id="cloudSearchResults" class="cloud-search-results"></div>
+    </div>
+  </section>
+  <div class="local-knowledge-head"><h3>本機知識文件</h3><p class="hint">只保存在目前瀏覽器；可繼續上傳 TXT、Markdown、PDF 或 DOCX。</p></div>
   <label class="drop-zone" for="knowledgeInput"><span>＋</span><strong>選擇知識文件</strong><small>支援 TXT、MD、PDF、DOCX；每份最多 4 MB</small></label>
   <input id="knowledgeInput" type="file" accept=".txt,.md,.markdown,.pdf,.docx" multiple hidden>
   <div id="fileList" class="item-list"></div>
