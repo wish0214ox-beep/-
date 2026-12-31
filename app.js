@@ -250,7 +250,7 @@ function renderModelSelect(){
 }
 function renderAll(){renderChat();renderMemories();renderDocuments();renderTasks();renderNotes();}
 function showView(name){
- const views=["chat","memory","knowledge","tasks"];
+ const views=["chat","memory","knowledge","news","tasks"];
  if(!views.includes(name))name="chat";
  views.forEach(v=>{
   const el=$(v),active=v===name;
@@ -258,13 +258,14 @@ function showView(name){
   el.style.display=active?(v==="chat"?"flex":"block"):"none";
   el.setAttribute("aria-hidden",active?"false":"true");
  });
- $("heading").textContent={chat:"AI 對話",memory:"個人記憶",knowledge:"知識文件",tasks:"任務與筆記"}[name];
+ $("heading").textContent={chat:"AI 對話",memory:"個人記憶",knowledge:"知識文件",news:"新聞中心",tasks:"任務與筆記"}[name];
  document.querySelectorAll("[data-view]").forEach(b=>{
   const active=b.dataset.view===name;
   b.classList.toggle("selected",active);
   b.setAttribute("aria-current",active?"page":"false");
  });
  closeSidebar();
+ if(name==="news")window.MyAINews?.refresh();
 }
 function closeSidebar(){$("sidebar").classList.remove("open");$("mobileScrim").hidden=true;}
 function setBusy(on){busy=on;$("sendButton").disabled=on;$("thinking").hidden=!on;}
