@@ -126,7 +126,7 @@ async function action(name:string,p:any,owner:string|null){
   const u=safeUrl(String(p.url||"")),url=u.toString();
   const {data,error}=await db.from("knowledge_sources").insert({owner_id:owner,url,normalized_url:url,title:u.hostname,source_type:["auto","rss","sitemap","page"].includes(p.source_type)?p.source_type:"auto",poll_interval_minutes:Math.max(5,Math.min(1440,Number(p.poll_interval_minutes)||5)),next_fetch_at:new Date().toISOString()}).select("*").single();
   if(error){if(error.code==="23505")throw new Error("這個來源已經加入過了。");throw error;}
-  return {source:data,sync:await syncSource(data,owner)};
+  return {source:data,sync:p.defer_sync?null:await syncSource(data,owner)};
  }
  if(name==="sync_source"){const {data,error}=await db.from("knowledge_sources").select("*").eq("id",String(p.source_id||"")).eq("owner_id",owner).maybeSingle();if(error)throw error;if(!data)throw new Error("找不到來源");return await syncSource(data,owner);}
  if(name==="sync_all"){const {data,error}=await db.from("knowledge_sources").select("*").eq("owner_id",owner).eq("active",true).order("next_fetch_at").limit(10);if(error)throw error;const results=[];for(const s of data||[])results.push(await syncSource(s,owner));return {processed:results.length,results};}
