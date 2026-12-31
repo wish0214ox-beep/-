@@ -1,1 +1,19 @@
-const C="myai-shell-v1",F=["./","./index.html","./styles.css","./app.js","./manifest.webmanifest","./assets/icon.svg"];self.addEventListener("install",e=>e.waitUntil(caches.open(C).then(c=>c.addAll(F)).then(()=>self.skipWaiting())));self.addEventListener("activate",e=>e.waitUntil(caches.keys().then(a=>Promise.all(a.filter(x=>x!==C).map(x=>caches.delete(x)))).then(()=>self.clients.claim())));self.addEventListener("fetch",e=>{if(e.request.method!=="GET"||new URL(e.request.url).origin!==location.origin)return;e.respondWith(caches.match(e.request).then(c=>c||fetch(e.request).then(r=>{let x=r.clone();caches.open(C).then(k=>k.put(e.request,x));return r}).catch(()=>c)))})
+const CACHE="myai-shell-v2";
+const FILES=["./","./index.html","./styles.css","./app.js","./manifest.webmanifest","./assets/icon.svg"];
+self.addEventListener("install",event=>{
+ event.waitUntil(caches.open(CACHE).then(cache=>cache.addAll(FILES)).then(()=>self.skipWaiting()));
+});
+self.addEventListener("activate",event=>{
+ event.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(key=>key!==CACHE).map(key=>caches.delete(key)))).then(()=>self.clients.claim()));
+});
+self.addEventListener("fetch",event=>{
+ const request=event.request;
+ if(request.method!=="GET"||new URL(request.url).origin!==self.location.origin)return;
+ event.respondWith(caches.match(request).then(cached=>{
+  const network=fetch(request).then(response=>{
+   if(response.ok){const clone=response.clone();caches.open(CACHE).then(cache=>cache.put(request,clone));}
+   return response;
+  });
+  return network.catch(()=>cached);
+ }));
+});
