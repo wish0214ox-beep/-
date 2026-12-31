@@ -236,9 +236,20 @@ function renderModelSelect(){
 }
 function renderAll(){renderChat();renderMemories();renderDocuments();renderTasks();renderNotes();}
 function showView(name){
- ["chat","memory","knowledge","tasks"].forEach(v=>$(v).hidden=v!==name);
- $("heading").textContent={chat:"AI 對話",memory:"個人記憶",knowledge:"知識文件",tasks:"任務與筆記"}[name]||"AI 對話";
- document.querySelectorAll("[data-view]").forEach(b=>b.classList.toggle("selected",b.dataset.view===name));
+ const views=["chat","memory","knowledge","tasks"];
+ if(!views.includes(name))name="chat";
+ views.forEach(v=>{
+  const el=$(v),active=v===name;
+  el.hidden=!active;
+  el.style.display=active?(v==="chat"?"flex":"block"):"none";
+  el.setAttribute("aria-hidden",active?"false":"true");
+ });
+ $("heading").textContent={chat:"AI 對話",memory:"個人記憶",knowledge:"知識文件",tasks:"任務與筆記"}[name];
+ document.querySelectorAll("[data-view]").forEach(b=>{
+  const active=b.dataset.view===name;
+  b.classList.toggle("selected",active);
+  b.setAttribute("aria-current",active?"page":"false");
+ });
  closeSidebar();
 }
 function closeSidebar(){$("sidebar").classList.remove("open");$("mobileScrim").hidden=true;}
