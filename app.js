@@ -176,7 +176,7 @@ function renderMemories(){
   const p=document.createElement("p");p.textContent=m.text||m;
   const meta=document.createElement("small");meta.textContent=(m.createdAt?formatDate(m.createdAt):"已保存")+(m.mem0SubmittedAt?" · 已送交雲端":" · 本機");
   const wrap=document.createElement("div");wrap.append(p,meta);
-  const edit=document.createElement("button");edit.textContent="編輯";edit.onclick=()=>{const val=prompt("編輯這則記憶",p.textContent);if(val&&val.trim()){const updated={...(typeof m==="object"?m:{}),id:m.id||uid(),text:val.trim(),createdAt:Date.now()};delete updated.mem0SubmittedAt;delete updated.mem0UserId;delete updated.mem0EventId;db.memories[i]=updated;saveDB();renderMemories();renderContextChips();if(db.settings.memoryCloudEnabled&&memoryApiKey())pushMemoryRecordToCloud(updated).catch(e=>toast("已修改本機記憶；雲端同步失敗："+e.message));}};
+  const edit=document.createElement("button");edit.textContent="編輯";edit.onclick=()=>{const val=prompt("編輯這則記憶",p.textContent);if(m.mem0SubmittedAt&&!confirm("這則記憶已送交 Mem0。編輯會新增一則雲端記憶，舊內容不會自動覆寫。仍要繼續嗎？"))return;if(val&&val.trim()){const updated={...(typeof m==="object"?m:{}),id:m.id||uid(),text:val.trim(),createdAt:Date.now()};delete updated.mem0SubmittedAt;delete updated.mem0UserId;delete updated.mem0EventId;db.memories[i]=updated;saveDB();renderMemories();renderContextChips();if(db.settings.memoryCloudEnabled&&memoryApiKey())pushMemoryRecordToCloud(updated).catch(e=>toast("已修改本機記憶；雲端同步失敗："+e.message));}};
   const del=document.createElement("button");del.textContent="刪除";del.onclick=()=>{if(m.mem0SubmittedAt&&!confirm("這則記憶已送交 Mem0。此操作只刪除本機副本，不會刪除雲端記憶。仍要繼續嗎？"))return;db.memories.splice(i,1);saveDB();renderMemories();renderContextChips();};
   card.append(wrap,edit,del);list.append(card);
  });
@@ -628,7 +628,7 @@ function initEvents(){
 }
 function boot(){
  initEvents();
- if(!db.settings.memoryUserId)db.settings.memoryUserId="wx-"+uid();
+ if(!db.settings.memoryUserId){db.settings.memoryUserId="wx-"+uid();saveDB();}
  if(!db.chats.length)newChat();else{if(!activeChat())db.activeId=db.chats[0].id;renderAll();}
  populateCompareSelect();renderModelSelect();
  const p=currentProfile();updateConnection(false,p?.name);
