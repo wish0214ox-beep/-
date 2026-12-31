@@ -126,7 +126,7 @@
 ## 公開 AI 平台與知識共享（2026-12-31）
 
 - GitHub Pages 是公開網站；任何訪客都可開啟 AI 工作介面。
-- 公開版採 **BYOK（自備模型 API Key）**：每位使用者自行設定相容模型服務與金鑰，金鑰只保存在自己的瀏覽器 localStorage，不會由微醺站方共用或代付。使用者仍須遵守其模型供應商的費用與使用條款。
+- 早期版本採 BYOK；目前預設已改為 **微醺共用雲端 AI**，訪客不必輸入 API Key。自訂模型仍可選擇使用 BYOK，金鑰只保存在自己的瀏覽器 localStorage。
 - 對話、任務、本機記憶及 API Key 目前保存在使用者自己的瀏覽器；不會自動上傳到微醺雲端，也不會跨裝置同步。
 - 雲端知識庫帳號使用 Supabase Email OTP；signInWithOtp 明確允許新使用者註冊。正式向公眾開放前，需在 Supabase Auth 確認允許新註冊，並設定可向所有收件人寄送驗證信的自訂 SMTP；Supabase 預設郵件服務不適合作為大量公開註冊郵件服務。
 - 公開知識搜尋透過 search_public_knowledge_documents RPC，只讀取 visibility='public' 的文件；函式為 SECURITY INVOKER，並受 RLS 保護。
