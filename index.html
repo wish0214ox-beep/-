@@ -88,6 +88,10 @@
 <section class="dialog" role="dialog" aria-modal="true" aria-labelledby="settingsTitle">
   <div class="dialog-head"><div><div class="eyebrow">CONFIGURATION</div><h2 id="settingsTitle">微醺 設定</h2></div><button id="closeSettings" class="icon" aria-label="關閉">×</button></div>
   <div class="dialog-body">
+    <div class="setting-section" id="searchSettings"><h3>網路搜尋 API</h3>
+      <p class="hint">搜尋服務目前使用 <strong>Tavily</strong>，不需要另外選服務商。先到 <a href="https://app.tavily.com/" target="_blank" rel="noopener noreferrer">Tavily 控制台</a> 註冊並建立 API Key，再貼到下方欄位。儲存後回到對話，勾選「網路搜尋」才會啟用即時搜尋。</p>
+      <label>Tavily API Key（只保存在此分頁）<input id="searchKey" type="password" autocomplete="off" placeholder="tvly-…"></label>
+    </div>
     <div class="setting-section"><h3>模型管理</h3>
       <p class="hint">還沒有模型服務？可先使用 OpenRouter 的免費模型：<a href="https://openrouter.ai/keys" target="_blank" rel="noopener noreferrer">建立 API Key</a>。服務商目前提供免費模型方案，但有使用次數限制；請勿購買點數或選擇付費模型。</p>
       <label>選擇模型設定<select id="profileSelect"></select></label>
@@ -100,10 +104,6 @@
     <div class="setting-section"><h3>AI 個性</h3>
       <label>AI 顯示名稱<input id="aiName" value="微醺" maxlength="32"></label>
       <label>系統指令<textarea id="systemPrompt" rows="4">你是一位可靠、清楚、有條理的繁體中文個人助理。先理解使用者目標，再提供實用答案；不確定時坦白說明，不要捏造資料。</textarea></label>
-    </div>
-    <div class="setting-section"><h3>網路搜尋（選用）</h3>
-      <p class="hint">需要自行取得搜尋服務 API Key。支援 Tavily Search；金鑰只存在目前分頁，沒有金鑰時可用外部搜尋頁面手動查找。</p>
-      <label>Tavily API Key（只保存在此分頁）<input id="searchKey" type="password" autocomplete="off" placeholder="tvly-…"></label>
     </div>
     <div class="setting-section"><h3>資料與隱私</h3>
       <p class="hint">聊天、記憶和文件存在此瀏覽器的 localStorage。API Key 使用 sessionStorage，關閉分頁後需重填。匯出備份不會包含 API Key。</p>
