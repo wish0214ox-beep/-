@@ -86,7 +86,15 @@ window.MyAICloudKnowledge={
   if(!client||!String(query||"").trim())return [];
   const {data:{session}}=await client.auth.getSession();
   if(!session?.access_token)return [];
-  const result=await api("search",{query:String(query).slice(0,300),limit:6});
+  const raw=String(query).slice(0,300);
+  const terms=new Set((raw.match(/[A-Za-z0-9_]{2,}/g)||[]).map(x=>x.toLowerCase()));
+  for(const run of raw.match(/[\\u3400-\\u9fff]+/g)||[]){
+   const chars=Array.from(run);
+   if(chars.length===1)terms.add(chars[0]);
+   else for(let i=0;i<chars.length-1;i++)terms.add(chars[i]+chars[i+1]);
+  }
+  const searchQuery=[...terms].slice(0,14).join(" OR ")||raw;
+  const result=await api("search",{query:searchQuery,limit:6});
   return result.results||[];
  }
 };
