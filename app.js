@@ -298,7 +298,7 @@ function deleteProfile(){
  const p=db.profiles.find(x=>x.id===$("profileSelect").value);
  if(!p)return toast("沒有可刪除的模型");
  if(!confirm("確定刪除模型設定「"+p.name+"」？"))return;
- db.profiles=db.profiles.filter(x=>x.id!==p.id);sessionStorage.removeItem(profileKey(p.id));
+ db.profiles=db.profiles.filter(x=>x.id!==p.id);setStoredSecret(profileKey(p.id),"");
  if(db.settings.activeProfileId===p.id)db.settings.activeProfileId=db.profiles[0]?.id||"";
  if(db.settings.compareProfileId===p.id)db.settings.compareProfileId="";
  saveDB();populateSettings();renderModelSelect();updateConnection(false);
