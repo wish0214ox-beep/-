@@ -318,9 +318,62 @@ function newsHost(item){
  try{return new URL(item.url).hostname.replace(/^www\./i,"").toLowerCase();}
  catch{try{return new URL(item.metadata?.source_url).hostname.replace(/^www\./i,"").toLowerCase();}catch{return "來源未標示";}}
 }
+function renderNewsTrends(){
+ const host=$("newsTrends");if(!host)return;
+ const unique=new Map();
+ for(const item of newsState.items){const key=newsCanonicalUrl(item);if(!unique.has(key))unique.set(key,item);}
+ const items=[...unique.values()],now=new Date(),days=[];
+ for(let offset=6;offset>=0;offset--){const d=new Date(now);d.setHours(0,0,0,0);d.setDate(d.getDate()-offset);days.push({date:d,key:d.toLocaleDateString("zh-TW"),label:d.toLocaleDateString("zh-TW",{month:"2-digit",day:"2-digit"}),count:0});}
+ const dayMap=new Map(days.map(x=>[x.key,x]));
+ const cats=new Map(),importance=new Map(),terms=new Map();let recent=0;
+ for(const item of items){
+  const meta=item.metadata||{},d=new Date(item.published_at||item.fetched_at||0);
+  const key=Number.isNaN(d.getTime())?"":d.toLocaleDateString("zh-TW");
+  if(dayMap.has(key)){dayMap.get(key).count++;recent++;}
+  const category=meta.news_category||"其他";cats.set(category,(cats.get(category)||0)+1);
+  const level=meta.importance_label||"一般";importance.set(level,(importance.get(level)||0)+1);
+  for(const token of newsCompareTokens(item))terms.set(token,(terms.get(token)||0)+1);
+ }
+ const section=document.createElement("section");section.className="news-trend-panel";
+ const heading=document.createElement("div");heading.className="news-trend-heading";
+ const title=document.createElement("strong");title.textContent="新聞趨勢分析";
+ const subtitle=document.createElement("small");subtitle.textContent="依目前載入的最新 "+items.length+" 篇去重新聞統計；不是全資料庫統計。";
+ heading.append(title,subtitle);section.append(heading);
+ const metrics=document.createElement("div");metrics.className="news-trend-metrics";
+ const metric=(label,value)=>{const box=document.createElement("div");box.className="news-trend-metric";const v=document.createElement("strong");v.textContent=String(value);const l=document.createElement("small");l.textContent=label;box.append(v,l);metrics.append(box);};
+ metric("已載入去重新聞",items.length);metric("近 7 日新聞",recent);metric("高度關注",importance.get("高度關注")||0);metric("值得關注",importance.get("值得關注")||0);
+ section.append(metrics);
+ const columns=document.createElement("div");columns.className="news-trend-columns";
+ const makeList=(headingText,entries,kind)=>{
+  const box=document.createElement("div");box.className="news-trend-list";
+  const h=document.createElement("strong");h.textContent=headingText;box.append(h);
+  const max=Math.max(1,...entries.map(x=>x[1]));
+  for(const [label,count] of entries.slice(0,6)){
+   const row=document.createElement("div");row.className="news-trend-row";
+   const name=document.createElement("span");name.textContent=label;
+   const track=document.createElement("div");track.className="news-trend-track";
+   const fill=document.createElement("i");fill.style.width=Math.max(3,count/max*100)+"%";track.append(fill);
+   const number=document.createElement("small");number.textContent=String(count);
+   row.append(name,track,number);box.append(row);
+  }
+  if(!entries.length){const empty=document.createElement("small");empty.textContent="目前沒有足夠資料";box.append(empty);}
+  return box;
+ };
+ const categoryEntries=[...cats].sort((a,b)=>b[1]-a[1]);
+ const keywordEntries=[...terms].filter(([word,count])=>count>=2&&word.length>=2).sort((a,b)=>b[1]-a[1]);
+ columns.append(makeList("新聞分類分布",categoryEntries),makeList("常見議題詞彙",keywordEntries));
+ section.append(columns);
+ const daily=document.createElement("div");daily.className="news-trend-daily";
+ const dailyTitle=document.createElement("strong");dailyTitle.textContent="近 7 日發布量";daily.append(dailyTitle);
+ const bars=document.createElement("div");bars.className="news-trend-bars";const maxDay=Math.max(1,...days.map(x=>x.count));
+ for(const day of days){const col=document.createElement("div");col.className="news-trend-day";const n=document.createElement("small");n.textContent=String(day.count);const bar=document.createElement("i");bar.style.height=Math.max(4,day.count/maxDay*54)+"px";const label=document.createElement("span");label.textContent=day.label;col.append(n,bar,label);bars.append(col);}
+ daily.append(bars);section.append(daily);
+ host.replaceChildren(section);
+}
 function renderNews(){
  const host=$("newsFeed");if(!host)return;
  const term=($("newsSearch")?.value||"").trim().toLowerCase(),category=$("newsCategory")?.value||"",importance=$("newsImportance")?.value||"";
+ renderNewsTrends();
  const filtered=newsState.items.filter(item=>{
   const meta=item.metadata||{},hay=(item.title+" "+(meta.news_summary||item.excerpt||"")).toLowerCase();
   return (!term||hay.includes(term))&&(!category||meta.news_category===category)&&(!importance||meta.importance_label===importance);
