@@ -141,13 +141,13 @@ function analyzeKnowledge(title:string,excerpt:string,content:string){
  const summary=sentences.slice(0,2).join(" ").slice(0,420)||(excerpt||content||title).slice(0,240);
  return {category,summary,tags:matched.slice(0,5),summary_method:"extractive-v1",analyzed_at:new Date().toISOString()};
 }
-async function saveDoc(owner:string,source:string,x:any){
+async function saveDoc(owner:string,source:any,x:any){
  const canonical=safeUrl(x.url).toString(),content=String(x.content||x.excerpt||"").slice(0,12000),title=String(x.title||canonical).slice(0,500),excerpt=String(x.excerpt||content).slice(0,3500);
  if(!content.trim()&&!title.trim())return "skipped";
  const digest=await hash(title+"\n"+excerpt+"\n"+content),analysis=analyzeKnowledge(title,excerpt,content);
  const {data:old,error:look}=await db.from("knowledge_documents").select("id,content_hash,metadata").eq("owner_id",owner).eq("canonical_url",canonical).maybeSingle();
  if(look)throw look;if(old?.content_hash===digest){if(old?.metadata?.v!==2){const {error:me}=await db.from("knowledge_documents").update({metadata:{crawler:"myai-knowledge-hub",v:2,...analysis}}).eq("id",old.id).eq("owner_id",owner);if(me)throw me;}return "unchanged";}
- const {error}=await db.from("knowledge_documents").upsert({owner_id:owner,source_id:source,canonical_url:canonical,url:canonical,title,excerpt,content,content_hash:digest,published_at:x.published_at||null,fetched_at:new Date().toISOString(),visibility:"private",metadata:{crawler:"myai-knowledge-hub",v:2,...analysis}},{onConflict:"owner_id,canonical_url"});
+ const {error}=await db.from("knowledge_documents").upsert({owner_id:owner,source_id:source.id,canonical_url:canonical,url:canonical,title,excerpt,content,content_hash:digest,published_at:x.published_at||null,fetched_at:new Date().toISOString(),visibility:"public",metadata:{crawler:"myai-knowledge-hub",v:2,...analysis,source_name:source.title||new URL(source.url).hostname,source_url:source.url}},{onConflict:"owner_id,canonical_url"});
  if(error)throw error;return old?"updated":"added";
 }
 async function syncSource(source:any,owner:string){
@@ -170,7 +170,7 @@ async function syncSource(source:any,owner:string){
    try{if(!isCnaFeed&&item.url!==source.url&&new URL(item.url).hostname===base.hostname&&(!item.content||item.content.length<250)){
     const page=await checkedPage(item.url);if(!/<(?:rss|feed|urlset)\b/i.test(page.body)){const info=htmlInfo(page.body,item.url);doc={...item,title:item.title&&item.title!==item.url?item.title:info.title,excerpt:item.excerpt||info.excerpt,content:info.content};}
    }}catch{/* Keep published feed excerpt if the article is inaccessible. */}
-   const result=await saveDoc(owner,source.id,{...doc,title:doc.title||doc.url});seen++;if(result==="added")added++;if(result==="updated")updated++;
+   const result=await saveDoc(owner,source,{...doc,title:doc.title||doc.url});seen++;if(result==="added")added++;if(result==="updated")updated++;
   }
   await db.from("knowledge_sources").update({title:source.title||base.hostname,last_fetched_at:new Date().toISOString(),next_fetch_at:new Date(Date.now()+Math.max(5,source.poll_interval_minutes||5)*60000).toISOString(),last_status:"success",last_error:null,etag:first.etag,last_modified:first.modified,updated_at:new Date().toISOString()}).eq("id",source.id);
   await db.from("knowledge_ingest_runs").update({status:"success",pages_seen:seen,documents_added:added,documents_updated:updated,finished_at:new Date().toISOString()}).eq("id",run.id);
