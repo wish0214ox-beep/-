@@ -239,7 +239,7 @@ function newsEventSimilarity(a,b){
 }
 function newsCompareTokens(item){
  const text=String(item.title||"")+" "+String(item.metadata?.news_summary||item.excerpt||"");
- const matches=text.toLowerCase().match(/[a-z]{3,}|[\\u3400-\\u9fff]{2,}/g)||[];
+ const matches=text.toLowerCase().match(/[a-z]{3,}|[\u3400-\u9fff]{2,}/g)||[];
  const stop=new Set(["the","and","for","with","from","that","this","have","will","into","about","after","before","over","under","news","update","says","said","報導","表示","指出","最新","今天","昨日","新聞","相關","進行"]);
  const out=new Set();
  for(const word of matches){
@@ -247,6 +247,43 @@ function newsCompareTokens(item){
   else for(let i=0;i<word.length-1;i++){const token=word.slice(i,i+2);if(!stop.has(token))out.add(token);}
  }
  return out;
+}
+function renderNewsRelatedEvents(event,events){
+ const currentTime=new Date(event.primary.published_at||event.primary.fetched_at||0).getTime();
+ const currentTokens=new Set(event.items.flatMap(item=>[...newsCompareTokens(item)]));
+ if(!Number.isFinite(currentTime)||currentTokens.size<3)return null;
+ const frequency=new Map();
+ for(const candidate of events){
+  const tokens=new Set(candidate.items.flatMap(item=>[...newsCompareTokens(item)]));
+  for(const token of tokens)frequency.set(token,(frequency.get(token)||0)+1);
+ }
+ const rareCurrent=new Set([...currentTokens].filter(token=>(frequency.get(token)||0)<=Math.max(3,Math.ceil(events.length*.2))));
+ const matches=[];
+ for(const candidate of events){
+  if(candidate===event)continue;
+  const candidateTime=new Date(candidate.primary.published_at||candidate.primary.fetched_at||0).getTime();
+  const days=Math.abs(currentTime-candidateTime)/86400000;
+  if(!Number.isFinite(candidateTime)||days<2||days>30)continue;
+  const candidateTokens=new Set(candidate.items.flatMap(item=>[...newsCompareTokens(item)]));
+  const shared=[...rareCurrent].filter(token=>candidateTokens.has(token));
+  const union=new Set([...rareCurrent,...candidateTokens]);
+  const similarity=shared.length/Math.max(1,union.size);
+  if(shared.length>=2&&similarity>=.12)matches.push({candidate,shared,days,similarity});
+ }
+ matches.sort((a,b)=>b.shared.length-a.shared.length||a.days-b.days);
+ if(!matches.length)return null;
+ const details=document.createElement("details");details.className="news-related-events";
+ const summary=document.createElement("summary");summary.textContent="可能相關的前後續事件（"+matches.length+"）";details.append(summary);
+ const note=document.createElement("p");note.className="news-related-note";note.textContent="依近 30 天標題／摘要的少見共同詞彙尋找關聯候選；僅是探索線索，可能包含巧合，並非同一事件或因果關係的判定。";details.append(note);
+ const list=document.createElement("ul");list.className="news-related-list";
+ for(const match of matches.slice(0,4)){
+  const li=document.createElement("li");
+  const meta=document.createElement("small");meta.textContent=newsDate(match.candidate.primary.published_at||match.candidate.primary.fetched_at)+" · 相隔約 "+Math.round(match.days)+" 天";
+  const link=document.createElement("a");link.href=match.candidate.primary.url||"#";link.target="_blank";link.rel="noopener noreferrer";link.textContent=match.candidate.primary.title||"未命名報導";
+  const keywords=document.createElement("span");keywords.textContent="共同文字線索："+match.shared.slice(0,6).join("、");
+  li.append(meta,link,keywords);list.append(li);
+ }
+ details.append(list);return details;
 }
 function renderNewsEventAnalysis(event){
  const wrap=document.createElement("section");wrap.className="news-event-analysis";
@@ -343,6 +380,7 @@ function renderNews(){
    }
    more.append(timeline,renderNewsEventAnalysis(event));card.append(more);
   }
+  const related=renderNewsRelatedEvents(event,events);if(related)card.append(related);
   host.append(card);
  }
  $("newsStatus").textContent="顯示 "+events.length+" 個事件 · "+unique.size+" 篇去重新聞 · 多來源事件 "+multiSourceEvents+" 個 · 本次載入 "+newsState.items.length+" 則";
