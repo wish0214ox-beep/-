@@ -808,6 +808,16 @@ function initEvents(){
 }
 function boot(){
  initEvents();
+ // One-time migration: make the shared cloud AI the default for existing visitors too.
+ // Preserve any explicit model choice made after this migration.
+ try{
+  const migrationKey="myai.cloud-default-migration.v1";
+  if(cloudProfile()&&!localStorage.getItem(migrationKey)){
+   db.settings.activeProfileId="cloud-public";
+   saveDB();
+   localStorage.setItem(migrationKey,"1");
+  }
+ }catch(error){if(cloudProfile()){db.settings.activeProfileId="cloud-public";saveDB();}}
  if(!db.settings.memoryUserId){db.settings.memoryUserId="wx-"+uid();saveDB();}
  if(!db.chats.length)newChat();else{if(!activeChat())db.activeId=db.chats[0].id;renderAll();}
  populateCompareSelect();renderModelSelect();renderTasks();renderNotes();
