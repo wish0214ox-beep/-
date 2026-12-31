@@ -218,8 +218,8 @@ function newsCanonicalUrl(item){
  }catch{return String(item.url||item.id||"");}
 }
 function newsHost(item){
- try{return new URL(item.url).hostname.replace(/^www\\./i,"").toLowerCase();}
- catch{try{return new URL(item.metadata?.source_url).hostname.replace(/^www\\./i,"").toLowerCase();}catch{return "來源未標示";}}
+ try{return new URL(item.url).hostname.replace(/^www\./i,"").toLowerCase();}
+ catch{try{return new URL(item.metadata?.source_url).hostname.replace(/^www\./i,"").toLowerCase();}catch{return "來源未標示";}}
 }
 function renderNews(){
  const host=$("newsFeed");if(!host)return;
