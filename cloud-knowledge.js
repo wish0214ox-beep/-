@@ -103,6 +103,7 @@ function corePanel(){
  $("cloudWorkspace").prepend(panel);
  panel.querySelector("#coreReload").onclick=()=>loadCoreAdmin(true);
  panel.querySelector("#coreSave").onclick=async()=>{
+  if(!confirm("這次修改會更新所有使用者接下來的新對話所使用的微醺核心，確定發布？"))return;
   const b=panel.querySelector("#coreSave");b.disabled=true;const s=panel.querySelector("#coreAdminStatus");s.textContent="正在儲存共用核心…";
   try{
    const d=await coreApi("core_save",{
