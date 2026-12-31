@@ -80,8 +80,9 @@ function activeChat(){return db.chats.find(c=>c.id===db.activeId);}
 function currentProfile(){return db.profiles.find(p=>p.id===db.settings.activeProfileId)||db.profiles[0]||null;}
 function profileKey(id){return "myai.apiKey."+id;}
 function apiHeaders(profile){
- const key=sessionStorage.getItem(profileKey(profile.id));
- return {"Content-Type":"application/json",...(key?{Authorization:"Bearer "+key}:{})};
+ const key=(sessionStorage.getItem(profileKey(profile.id))||"").trim();
+ if(!key)throw new Error("尚未設定此模型的 API Key。請到「設定 → 模型管理」貼上服務商金鑰並按「儲存模型」；沒有金鑰時不會送出未授權請求。");
+ return {"Content-Type":"application/json","Authorization":"Bearer "+key};
 }
 function esc(s){return String(s??"");}
 function formatDate(t){try{return new Date(t||Date.now()).toLocaleString("zh-TW",{month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit"});}catch{return "";}}
@@ -236,8 +237,9 @@ async function testConnection(){
  if(!base){$("settingsFeedback").textContent="請先填入 API 網址。";return;}
  $("testConnection").disabled=true;$("settingsFeedback").textContent="正在測試模型 /models 端點…";
  try{
-  const tempId=$("profileSelect").value||"test",key=$("apiKey").value.trim();
-  const headers={"Content-Type":"application/json"};if(key)headers.Authorization="Bearer "+key;
+  const key=$("apiKey").value.trim();
+  if(!key)throw new Error("尚未填入 API Key。請貼上服務商金鑰後再測試。");
+  const headers={"Content-Type":"application/json","Authorization":"Bearer "+key};
   const response=await fetch(base+"/models",{headers,signal:AbortSignal.timeout(15000)});
   if(!response.ok)throw new Error("HTTP "+response.status+" "+(await response.text()).slice(0,180));
   const data=await response.json(),ids=(data.data||[]).map(m=>m.id).filter(Boolean);
