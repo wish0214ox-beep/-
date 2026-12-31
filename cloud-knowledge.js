@@ -37,20 +37,30 @@ function docs(items,hostId="cloudDocuments"){
  }
 }
 const starterFeeds=[
+ // 國際新聞與繁體中文
  {name:"BBC 中文（繁體）",url:"https://feeds.bbci.co.uk/zhongwen/trad/rss.xml"},
  {name:"BBC 國際新聞",url:"https://feeds.bbci.co.uk/news/world/rss.xml"},
+ {name:"中央社國際",url:"https://feeds.feedburner.com/rsscna/intworld"},
+ {name:"中央社科技",url:"https://feeds.feedburner.com/rsscna/technology"},
+ {name:"中央社財經",url:"https://feeds.feedburner.com/rsscna/finance"},
+ {name:"中央社生活",url:"https://feeds.feedburner.com/rsscna/lifehealth"},
+ {name:"中央社文化",url:"https://feeds.feedburner.com/rsscna/culture"},
+ // AI、軟體與開源
  {name:"OpenAI 官方消息",url:"https://openai.com/news/rss.xml"},
  {name:"Google DeepMind",url:"https://deepmind.google/blog/rss.xml"},
  {name:"Hugging Face 技術部落格",url:"https://huggingface.co/blog/feed.xml"},
- {name:"arXiv 人工智慧研究",url:"https://rss.arxiv.org/rss/cs.AI"},
  {name:"GitHub 官方部落格",url:"https://github.blog/feed/"},
+ // 學術、科學、太空
+ {name:"arXiv 人工智慧研究",url:"https://rss.arxiv.org/rss/cs.AI"},
+ {name:"NIST 科學與技術新聞",url:"https://www.nist.gov/news-events/news/rss.xml"},
+ {name:"NIST 資安研究",url:"https://www.nist.gov/news-events/cybersecurity/rss.xml"},
+ {name:"NIST 資安洞察部落格",url:"https://www.nist.gov/blogs/cybersecurity-insights/rss.xml"},
  {name:"NASA 太空新聞",url:"https://www.nasa.gov/news-release/feed/"}
-];
-async function addStarterFeeds(){
+];async function addStarterFeeds(){
  let added=0,skipped=0,failed=[];
  for(const feed of starterFeeds){
   try{await api("add_source",{url:feed.url,source_type:"rss",poll_interval_minutes:15,defer_sync:true});added++;}
-  catch(err){if(String(err.message||err).includes("已經加入過"))skipped++;else failed.push(feed.name+": "+String(err.message||err));}
+  catch(err){if(err.code==="23505"||String(err.message||err).includes("已經加入過")||String(err.message||err).toLowerCase().includes("duplicate"))skipped++;else failed.push(feed.name+": "+String(err.message||err));}
  }
  await refresh();
  status("推薦來源加入完成：新增 "+added+" 個、已存在 "+skipped+" 個。排程將於下一輪開始收集。"+(failed.length?" 失敗 "+failed.length+" 個。":""));
