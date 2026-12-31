@@ -642,7 +642,8 @@ async function sendMessage(text){
     else if(reads.length)assistant.content+="\n\n唯讀資料檢索結果：\n"+reads.join("\n\n")+"\n其他操作尚未執行，需你核准。";
    }else answer=String(result);
   }else answer=await callChat(profile,apiMessages,true,streamUpdate);
-  const extraSources=webSourcesText(webData)+(searchWarning?"\n\n"+searchWarning:"")+(memoryWarning?"\n\n"+memoryWarning:"");\n  if(answer)assistant.content=answer+extraSources;else assistant.content=(assistant.content||"")+extraSources;assistant.time=Date.now();
+  const extraSources=webSourcesText(webData)+(searchWarning?"\n\n"+searchWarning:"")+(memoryWarning?"\n\n"+memoryWarning:"");
+  if(answer)assistant.content=answer+extraSources;else assistant.content=(assistant.content||"")+extraSources;assistant.time=Date.now();
   saveDB();renderChat();updateConnection(true,profile.name);
   const secondId=db.settings.compareProfileId;
   if(secondId&&secondId!==profile.id){
