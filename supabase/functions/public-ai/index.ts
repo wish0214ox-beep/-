@@ -31,7 +31,6 @@ Deno.serve(async(req:Request)=>{
   if(req.method!=="POST") return json({error:"Method not allowed"},405);
   const origin=req.headers.get("origin");
   if(origin && origin!==allowedOrigin && !/^http:\/\/localhost(:\d+)?$/.test(origin)) return json({error:"Origin not allowed"},403);
-  if(!GEMINI_API_KEY) return json({error:"微醺雲端 AI 尚未完成站長金鑰設定，請稍後再試。"},503);
   const forwarded=(req.headers.get("x-forwarded-for")||"").split(",").map(x=>x.trim()).filter(Boolean);
   const ip=(req.headers.get("cf-connecting-ip")||req.headers.get("x-real-ip")||forwarded.at(-1)||"unknown").trim().slice(0,100);
   const subject=await digest("myai-public-ai:"+ip);
@@ -78,6 +77,7 @@ Deno.serve(async(req:Request)=>{
     if(!results.length&&!searchData.answer) return json({error:"沒有找到可用的搜尋結果，請換個關鍵字再試。"},404);
     return json({answer:String(searchData.answer||"").slice(0,5000),results,provider:"Tavily keyless"});
   }
+  if(!GEMINI_API_KEY) return json({error:"微醺雲端 AI 尚未完成站長金鑰設定，請稍後再試。"},503);
   if(!Array.isArray(payload?.messages)||payload.messages.length<1||payload.messages.length>30) return json({error:"對話內容格式不正確或訊息過多。"},400);
   const messages=payload.messages.map((m:any)=>({
     role:["system","user","assistant","tool"].includes(m?.role)?m.role:"user",
