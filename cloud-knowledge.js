@@ -73,10 +73,73 @@ async function refresh(){
  $("cloudCounts").textContent=(s.sources||[]).length+" 個來源 · "+(d.documents||[]).length+" 篇近期資料";
  status("雲端資料庫已連線");
 }
+async function coreApi(action,values={}){
+ const {data:{session}}=await client.auth.getSession();
+ if(!session?.access_token)throw Error("請先登入站長帳號。");
+ const r=await fetch(cfg.supabaseUrl.replace(/\\/$/,"")+"/functions/v1/public-ai",{
+  method:"POST",headers:{"Content-Type":"application/json","apikey":cfg.publishableKey,"Authorization":"Bearer "+session.access_token},
+  body:JSON.stringify({action,...values})
+ });
+ const d=await r.json().catch(()=>({}));
+ if(!r.ok){const error=new Error(d.error||"共用核心管理服務錯誤");error.status=r.status;throw error;}
+ return d;
+}
+function corePanel(){
+ let panel=$("myaiCoreAdmin");if(panel)return panel;
+ panel=document.createElement("section");panel.id="myaiCoreAdmin";panel.className="core-admin-panel";panel.hidden=true;
+ panel.innerHTML=`
+  <div class="eyebrow">OWNER CONTROL ROOM</div><h3>微醺共用核心管理</h3>
+  <p class="hint">這裡調整的是所有使用者共用的 AI 核心。儲存後，所有新請求立即採用新版；個人對話與記憶仍彼此隔離。</p>
+  <div class="core-admin-grid">
+   <label>AI 名稱<input id="coreDisplayName" maxlength="32"></label>
+   <label>Gemini 模型 ID<input id="coreModelId" maxlength="100"></label>
+   <label>Temperature（0–1.5）<input id="coreTemperature" type="number" min="0" max="1.5" step="0.05"></label>
+   <label>最大輸出 tokens（128–4096）<input id="coreMaxTokens" type="number" min="128" max="4096" step="128"></label>
+  </div>
+  <label>共用系統指令<textarea id="coreSystemPrompt" rows="10" maxlength="12000"></textarea></label>
+  <label>共用核心知識<textarea id="coreKnowledgeText" rows="9" maxlength="40000" placeholder="輸入微醺需要長期掌握的共用背景、規則、專案知識與參考資料。不要放入任何人的私人資料。"></textarea></label>
+  <div class="core-admin-actions"><button type="button" id="coreReload" class="secondary">重新載入</button><button type="button" id="coreSave" class="primary">儲存並發布核心</button></div>
+  <p id="coreAdminStatus" class="hint" aria-live="polite">站長核心設定尚未載入。</p>`;
+ $("cloudWorkspace").prepend(panel);
+ panel.querySelector("#coreReload").onclick=()=>loadCoreAdmin(true);
+ panel.querySelector("#coreSave").onclick=async()=>{
+  const b=panel.querySelector("#coreSave");b.disabled=true;const s=panel.querySelector("#coreAdminStatus");s.textContent="正在儲存共用核心…";
+  try{
+   const d=await coreApi("core_save",{
+    display_name:panel.querySelector("#coreDisplayName").value,
+    model_id:panel.querySelector("#coreModelId").value,
+    temperature:Number(panel.querySelector("#coreTemperature").value),
+    max_output_tokens:Number(panel.querySelector("#coreMaxTokens").value),
+    system_prompt:panel.querySelector("#coreSystemPrompt").value,
+    knowledge_text:panel.querySelector("#coreKnowledgeText").value,
+    version:Number(panel.dataset.version)||1
+   });
+   fillCore(d.core);s.textContent=d.message+" 版本 v"+d.core.version+"。";
+  }catch(e){s.textContent=e.message||String(e);}
+  finally{b.disabled=false;}
+ };
+ return panel;
+}
+function fillCore(core){
+ const p=corePanel();
+ p.querySelector("#coreDisplayName").value=core.display_name||"微醺";
+ p.querySelector("#coreModelId").value=core.model_id||"gemini-3.5-flash-lite";
+ p.querySelector("#coreTemperature").value=core.temperature??0.7;
+ p.querySelector("#coreMaxTokens").value=core.max_output_tokens??1024;
+ p.querySelector("#coreSystemPrompt").value=core.system_prompt||"";
+ p.querySelector("#coreKnowledgeText").value=core.knowledge_text||"";
+ p.dataset.version=core.version||1;
+ p.querySelector("#coreAdminStatus").textContent="核心版本 v"+(core.version||1)+" · 最後更新："+(core.updated_at?new Date(core.updated_at).toLocaleString("zh-TW"):"未知");
+}
+async function loadCoreAdmin(force=false){
+ const p=corePanel();if(p.dataset.loaded==="1"&&!force)return;
+ try{const d=await coreApi("core_get");p.hidden=false;fillCore(d.core);p.dataset.loaded="1";}
+ catch(e){if(e.status===403){p.remove();return;}p.hidden=true;console.warn("Core admin unavailable",e);}
+}
 function authState(user){
  visible($("cloudLoginForm"),!user);visible($("cloudWorkspace"),!!user);visible($("cloudLogout"),!!user);
- if(user){$("cloudUser").textContent=user.email||"已登入";refresh().catch(e=>status(e.message,true));}
- else status("尚未登入雲端知識庫");
+ if(user){$("cloudUser").textContent=user.email||"已登入";refresh().catch(e=>status(e.message,true));loadCoreAdmin();}
+ else {const p=$("myaiCoreAdmin");if(p)p.remove();status("尚未登入雲端知識庫");}
 }
 async function init(){
  if(!$("cloudKnowledge"))return;
