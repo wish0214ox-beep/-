@@ -384,12 +384,12 @@ async function buildApiMessages(chat,query,fallbackImages,webData,profile){
   }
   recent.push({role:m.role==="assistant"?"assistant":"user",content:messageContent});
  }
- if(images&&images.length&&recent.length){
+ if(fallbackImages&&fallbackImages.length&&recent.length){
   let lastUser=-1;for(let i=recent.length-1;i>=0;i--){if(recent[i].role==="user"){lastUser=i;break;}}
   if(lastUser>=0){
    const last=recent[lastUser],parts=Array.isArray(last.content)?last.content:[{type:"text",text:query||"請分析附件圖片。"}];
    const alreadyHasImage=parts.some(x=>x.type==="image_url");
-   if(!alreadyHasImage)images.forEach(img=>parts.push({type:"image_url",image_url:{url:img.dataUrl}}));
+   if(!alreadyHasImage)fallbackImages.forEach(img=>parts.push({type:"image_url",image_url:{url:img.dataUrl}}));
    last.content=parts;
   }
  }
